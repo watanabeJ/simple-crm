@@ -21,10 +21,10 @@ const FollowUp = {
       INSERT INTO follow_ups (customer_id, type, content, next_follow_up, probability_after)
       VALUES (?, ?, ?, ?, ?)
     `, [
-      customer_id ?? null,
-      type ?? null,
-      content ?? null,
-      next_follow_up ?? null,
+      customer_id || null,
+      type || null,
+      content || null,
+      next_follow_up || null,
       probability_after ?? null
     ]);
     return result.insertId;
@@ -37,9 +37,9 @@ const FollowUp = {
       SET type = ?, content = ?, next_follow_up = ?, probability_after = ?
       WHERE id = ?
     `, [
-      type ?? null,
-      content ?? null,
-      next_follow_up ?? null,
+      type || null,
+      content || null,
+      next_follow_up || null,
       probability_after ?? null,
       id
     ]);

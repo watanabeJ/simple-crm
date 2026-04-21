@@ -75,15 +75,23 @@ const Customer = {
 
   getTodayFollowUps: async () => {
     const [rows] = await db.execute(`
-      SELECT c.*, cs.name as status_name, cs.color as status_color, 
-             f.next_follow_up, f.id as follow_up_id
+      SELECT DISTINCT c.*, cs.name as status_name, cs.color as status_color,
+             (SELECT f.next_follow_up FROM follow_ups f 
+              WHERE f.customer_id = c.id 
+              ORDER BY f.next_follow_up ASC LIMIT 1) as next_follow_up,
+             (SELECT f.id FROM follow_ups f 
+              WHERE f.customer_id = c.id 
+              ORDER BY f.next_follow_up ASC LIMIT 1) as follow_up_id
       FROM customers c
       LEFT JOIN customer_statuses cs ON c.status_id = cs.id
-      LEFT JOIN follow_ups f ON c.id = f.customer_id
-      WHERE DATE(f.next_follow_up) = CURDATE()
-        OR DATE(f.next_follow_up) < CURDATE()
-      GROUP BY c.id
-      ORDER BY f.next_follow_up ASC
+      WHERE EXISTS (
+        SELECT 1 FROM follow_ups f 
+        WHERE f.customer_id = c.id 
+        AND (DATE(f.next_follow_up) = CURDATE() OR DATE(f.next_follow_up) < CURDATE())
+      )
+      ORDER BY (SELECT f.next_follow_up FROM follow_ups f 
+                WHERE f.customer_id = c.id 
+                ORDER BY f.next_follow_up ASC LIMIT 1) ASC
     `);
     return rows;
   }

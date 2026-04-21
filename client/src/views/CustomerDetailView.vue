@@ -238,6 +238,7 @@
               <option value="电话">电话</option>
               <option value="微信">微信</option>
               <option value="面谈">面谈</option>
+              <option value="短信">短信</option>
             </select>
           </div>
           
@@ -346,7 +347,8 @@ const getFollowUpTypeIcon = (type) => {
   const icons = {
     '电话': '📞',
     '微信': '💬',
-    '面谈': '🤝'
+    '面谈': '🤝',
+    '短信': '📱'
   }
   return icons[type] || '📝'
 }

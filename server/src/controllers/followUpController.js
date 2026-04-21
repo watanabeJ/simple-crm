@@ -2,6 +2,8 @@ const FollowUp = require('../models/FollowUp');
 const Customer = require('../models/Customer');
 const Reminder = require('../models/Reminder');
 
+const VALID_TYPES = ['电话', '微信', '面谈', '短信'];
+
 const followUpController = {
   getByCustomerId: async (req, res) => {
     try {
@@ -36,6 +38,10 @@ const followUpController = {
       
       if (!customer_id || !type || !content) {
         return res.status(400).json({ error: '客户ID、沟通类型和内容不能为空' });
+      }
+      
+      if (!VALID_TYPES.includes(type)) {
+        return res.status(400).json({ error: `沟通类型无效，有效值为：${VALID_TYPES.join('、')}` });
       }
       
       const existingCustomer = await Customer.getById(customer_id);
