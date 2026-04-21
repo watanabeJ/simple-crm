@@ -20,7 +20,13 @@ const FollowUp = {
     const [result] = await db.execute(`
       INSERT INTO follow_ups (customer_id, type, content, next_follow_up, probability_after)
       VALUES (?, ?, ?, ?, ?)
-    `, [customer_id, type, content, next_follow_up, probability_after]);
+    `, [
+      customer_id ?? null,
+      type ?? null,
+      content ?? null,
+      next_follow_up ?? null,
+      probability_after ?? null
+    ]);
     return result.insertId;
   },
 
@@ -30,7 +36,13 @@ const FollowUp = {
       UPDATE follow_ups 
       SET type = ?, content = ?, next_follow_up = ?, probability_after = ?
       WHERE id = ?
-    `, [type, content, next_follow_up, probability_after, id]);
+    `, [
+      type ?? null,
+      content ?? null,
+      next_follow_up ?? null,
+      probability_after ?? null,
+      id
+    ]);
     return result.affectedRows > 0;
   },
 

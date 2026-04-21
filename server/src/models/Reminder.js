@@ -44,7 +44,12 @@ const Reminder = {
     const [result] = await db.execute(`
       INSERT INTO reminders (customer_id, follow_up_id, reminder_time, content)
       VALUES (?, ?, ?, ?)
-    `, [customer_id, follow_up_id, reminder_time, content]);
+    `, [
+      customer_id ?? null,
+      follow_up_id ?? null,
+      reminder_time ?? null,
+      content ?? null
+    ]);
     return result.insertId;
   },
 
@@ -55,7 +60,13 @@ const Reminder = {
       SET reminder_time = ?, content = ?, is_completed = ?, 
           completed_at = CASE WHEN ? = 1 THEN NOW() ELSE NULL END
       WHERE id = ?
-    `, [reminder_time, content, is_completed, is_completed, id]);
+    `, [
+      reminder_time ?? null,
+      content ?? null,
+      is_completed ?? 0,
+      is_completed ?? 0,
+      id
+    ]);
     return result.affectedRows > 0;
   },
 

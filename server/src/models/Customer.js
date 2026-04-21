@@ -35,7 +35,16 @@ const Customer = {
     const [result] = await db.execute(`
       INSERT INTO customers (name, phone, email, source, status_id, budget, requirement, probability)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `, [name, phone, email, source, status_id, budget, requirement, probability || 50]);
+    `, [
+      name ?? null,
+      phone ?? null,
+      email ?? null,
+      source ?? null,
+      status_id ?? null,
+      budget ?? null,
+      requirement ?? null,
+      probability ?? 50
+    ]);
     return result.insertId;
   },
 
@@ -45,7 +54,17 @@ const Customer = {
       UPDATE customers 
       SET name = ?, phone = ?, email = ?, source = ?, status_id = ?, budget = ?, requirement = ?, probability = ?
       WHERE id = ?
-    `, [name, phone, email, source, status_id, budget, requirement, probability, id]);
+    `, [
+      name ?? null,
+      phone ?? null,
+      email ?? null,
+      source ?? null,
+      status_id ?? null,
+      budget ?? null,
+      requirement ?? null,
+      probability ?? 50,
+      id
+    ]);
     return result.affectedRows > 0;
   },
 
