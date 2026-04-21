@@ -1,13 +1,25 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '../../../.env') });
+const mysql = require('mysql2/promise');
 
 const dbConfig = {
-  host: process.env.DB_HOST,
-  port: process.env.DB_PORT,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME
+  host: process.env.DB_HOST || 'localhost',
+  port: process.env.DB_PORT || 3306,
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASSWORD || '',
+  database: process.env.DB_NAME || 'crm_system',
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0
 };
 
-console.log("DB_HOST:", process.env.DB_HOST); // 👈 调试用
+console.log("数据库配置:", {
+  host: dbConfig.host,
+  port: dbConfig.port,
+  user: dbConfig.user,
+  database: dbConfig.database
+});
 
-module.exports = dbConfig;
+const pool = mysql.createPool(dbConfig);
+
+module.exports = pool;
