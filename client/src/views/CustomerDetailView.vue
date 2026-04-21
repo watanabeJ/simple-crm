@@ -104,6 +104,9 @@
               <span class="follow-up-type">
                 {{ getFollowUpTypeIcon(followUp.type) }} {{ followUp.type }}
               </span>
+              <span v-if="followUp.follow_result" class="follow-up-result" :class="getResultClass(followUp.follow_result)">
+                {{ getResultLabel(followUp.follow_result) }}
+              </span>
               <span class="follow-up-time">{{ formatDate(followUp.created_at) }}</span>
             </div>
             <div class="follow-up-content">{{ followUp.content }}</div>
@@ -243,6 +246,18 @@
           </div>
           
           <div class="form-group">
+            <label for="follow-up-result">跟进结果 <span style="color: #e74c3c;">*</span></label>
+            <select id="follow-up-result" v-model="followUpForm.follow_result" class="form-control" required>
+              <option value="">请选择跟进结果</option>
+              <option value="继续跟进">继续跟进</option>
+              <option value="已预约看房">已预约看房</option>
+              <option value="需要再考虑">需要再考虑</option>
+              <option value="已成交">已成交</option>
+              <option value="无意向">无意向（流失）</option>
+            </select>
+          </div>
+          
+          <div class="form-group">
             <label for="follow-up-content">沟通内容 *</label>
             <textarea 
               id="follow-up-content" 
@@ -320,6 +335,7 @@ const editForm = ref({
 
 const followUpForm = ref({
   type: '',
+  follow_result: '',
   content: '',
   next_follow_up: '',
   probability_after: null
@@ -351,6 +367,28 @@ const getFollowUpTypeIcon = (type) => {
     '短信': '📱'
   }
   return icons[type] || '📝'
+}
+
+const getResultLabel = (result) => {
+  const labels = {
+    '继续跟进': '继续跟进',
+    '已预约看房': '已预约',
+    '需要再考虑': '需考虑',
+    '已成交': '已成交',
+    '无意向': '已流失'
+  }
+  return labels[result] || result
+}
+
+const getResultClass = (result) => {
+  const classes = {
+    '继续跟进': 'result-follow-up',
+    '已预约看房': 'result-appointment',
+    '需要再考虑': 'result-consider',
+    '已成交': 'result-closed',
+    '无意向': 'result-lost'
+  }
+  return classes[result] || ''
 }
 
 const loadStatuses = async () => {
@@ -439,6 +477,7 @@ const handleEditSubmit = async () => {
 const openAddFollowUpModal = () => {
   followUpForm.value = {
     type: '',
+    follow_result: '',
     content: '',
     next_follow_up: '',
     probability_after: customer.value?.probability || null
@@ -451,8 +490,8 @@ const closeFollowUpModal = () => {
 }
 
 const handleFollowUpSubmit = async () => {
-  if (!followUpForm.value.type || !followUpForm.value.content) {
-    alert('请选择沟通方式并填写沟通内容')
+  if (!followUpForm.value.type || !followUpForm.value.follow_result || !followUpForm.value.content) {
+    alert('请选择沟通方式、跟进结果并填写沟通内容')
     return
   }
   
@@ -463,15 +502,22 @@ const handleFollowUpSubmit = async () => {
     const data = {
       customer_id: customerId,
       type: followUpForm.value.type,
+      follow_result: followUpForm.value.follow_result,
       content: followUpForm.value.content,
       next_follow_up: followUpForm.value.next_follow_up || null,
       probability_after: followUpForm.value.probability_after
     }
     
-    await followUpApi.create(data)
+    const response = await followUpApi.create(data)
     closeFollowUpModal()
     loadCustomer()
     loadFollowUps()
+    
+    if (response.data?.message) {
+      alert(response.data.message)
+    } else {
+      alert('跟进记录已保存')
+    }
   } catch (error) {
     console.error('创建跟进记录失败:', error)
     alert('保存失败，请稍后重试')
@@ -574,6 +620,34 @@ onMounted(() => {
 .follow-up-time {
   font-size: 0.85rem;
   color: #6c757d;
+}
+
+.follow-up-result {
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  font-weight: 500;
+  color: white;
+}
+
+.follow-up-result.result-follow-up {
+  background-color: #f39c12;
+}
+
+.follow-up-result.result-appointment {
+  background-color: #e67e22;
+}
+
+.follow-up-result.result-consider {
+  background-color: #3498db;
+}
+
+.follow-up-result.result-closed {
+  background-color: #2ecc71;
+}
+
+.follow-up-result.result-lost {
+  background-color: #e74c3c;
 }
 
 .follow-up-content {
