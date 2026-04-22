@@ -10,6 +10,9 @@ const STATUS_MAPPING = {
 
 const TERMINAL_STATUSES = ['已成交', '已流失'];
 
+let useNewFields = true;
+let useIsActiveField = true;
+
 const Customer = {
   getAll: async (options = {}) => {
     let query = `
@@ -60,10 +63,41 @@ const Customer = {
 
   update: async (id, customerData) => {
     const { name, phone, email, source, status_id, budget, requirement, probability, last_follow_up_time, next_follow_up_time } = customerData;
+    
+    if (useNewFields && (last_follow_up_time !== undefined || next_follow_up_time !== undefined)) {
+      try {
+        const [result] = await db.execute(`
+          UPDATE customers 
+          SET name = ?, phone = ?, email = ?, source = ?, status_id = ?, budget = ?, requirement = ?, probability = ?,
+              last_follow_up_time = ?, next_follow_up_time = ?
+          WHERE id = ?
+        `, [
+          name ?? null,
+          phone ?? null,
+          email ?? null,
+          source ?? null,
+          status_id ?? null,
+          budget ?? null,
+          requirement ?? null,
+          probability ?? 50,
+          last_follow_up_time ?? null,
+          next_follow_up_time ?? null,
+          id
+        ]);
+        return result.affectedRows > 0;
+      } catch (error) {
+        if (error.code === 'ER_BAD_FIELD_ERROR' || error.errno === 1054) {
+          console.warn('字段 last_follow_up_time 或 next_follow_up_time 不存在，切换到兼容模式');
+          useNewFields = false;
+        } else {
+          throw error;
+        }
+      }
+    }
+    
     const [result] = await db.execute(`
       UPDATE customers 
-      SET name = ?, phone = ?, email = ?, source = ?, status_id = ?, budget = ?, requirement = ?, probability = ?,
-          last_follow_up_time = ?, next_follow_up_time = ?
+      SET name = ?, phone = ?, email = ?, source = ?, status_id = ?, budget = ?, requirement = ?, probability = ?
       WHERE id = ?
     `, [
       name ?? null,
@@ -74,8 +108,6 @@ const Customer = {
       budget ?? null,
       requirement ?? null,
       probability ?? 50,
-      last_follow_up_time ?? null,
-      next_follow_up_time ?? null,
       id
     ]);
     return result.affectedRows > 0;
@@ -87,14 +119,9 @@ const Customer = {
     const fields = [];
     const values = [];
     
-    if (last_follow_up_time !== undefined) {
-      fields.push('last_follow_up_time = ?');
-      values.push(last_follow_up_time);
-    }
-    
-    if (next_follow_up_time !== undefined) {
-      fields.push('next_follow_up_time = ?');
-      values.push(next_follow_up_time);
+    if (probability !== undefined) {
+      fields.push('probability = ?');
+      values.push(probability);
     }
     
     if (status_id !== undefined) {
@@ -102,9 +129,16 @@ const Customer = {
       values.push(status_id);
     }
     
-    if (probability !== undefined) {
-      fields.push('probability = ?');
-      values.push(probability);
+    if (useNewFields) {
+      if (last_follow_up_time !== undefined) {
+        fields.push('last_follow_up_time = ?');
+        values.push(last_follow_up_time);
+      }
+      
+      if (next_follow_up_time !== undefined) {
+        fields.push('next_follow_up_time = ?');
+        values.push(next_follow_up_time);
+      }
     }
     
     if (fields.length === 0) {
@@ -112,6 +146,38 @@ const Customer = {
     }
     
     values.push(id);
+    
+    if (useNewFields && (fields.includes('last_follow_up_time = ?') || fields.includes('next_follow_up_time = ?'))) {
+      try {
+        const [result] = await db.execute(`
+          UPDATE customers SET ${fields.join(', ')} WHERE id = ?
+        `, values);
+        return result.affectedRows > 0;
+      } catch (error) {
+        if (error.code === 'ER_BAD_FIELD_ERROR' || error.errno === 1054) {
+          console.warn('字段 last_follow_up_time 或 next_follow_up_time 不存在，切换到兼容模式');
+          useNewFields = false;
+          
+          const newFields = fields.filter(f => 
+            f !== 'last_follow_up_time = ?' && f !== 'next_follow_up_time = ?'
+          );
+          
+          if (newFields.length === 0) {
+            return false;
+          }
+          
+          const newValues = values.slice(0, newFields.length);
+          newValues.push(id);
+          
+          const [fallbackResult] = await db.execute(`
+            UPDATE customers SET ${newFields.join(', ')} WHERE id = ?
+          `, newValues);
+          return fallbackResult.affectedRows > 0;
+        } else {
+          throw error;
+        }
+      }
+    }
     
     const [result] = await db.execute(`
       UPDATE customers SET ${fields.join(', ')} WHERE id = ?
@@ -126,28 +192,53 @@ const Customer = {
   },
 
   getTodayFollowUps: async () => {
+    if (useNewFields) {
+      try {
+        const [rows] = await db.execute(`
+          SELECT DISTINCT c.*, cs.name as status_name, cs.color as status_color
+          FROM customers c
+          LEFT JOIN customer_statuses cs ON c.status_id = cs.id
+          WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
+          AND (
+            c.last_follow_up_time IS NULL 
+            OR DATE(c.last_follow_up_time) < CURDATE()
+            OR EXISTS (
+              SELECT 1 FROM reminders r
+              WHERE r.customer_id = c.id 
+              AND r.is_completed = 0
+              AND DATE(r.reminder_time) <= CURDATE()
+            )
+          )
+          ORDER BY 
+            CASE 
+              WHEN c.last_follow_up_time IS NULL THEN 0 
+              ELSE 1 
+            END ASC,
+            c.last_follow_up_time ASC,
+            c.created_at ASC
+        `);
+        return rows;
+      } catch (error) {
+        if (error.code === 'ER_BAD_FIELD_ERROR' || error.errno === 1054) {
+          console.warn('字段 last_follow_up_time 不存在，切换到兼容模式');
+          useNewFields = false;
+        } else {
+          throw error;
+        }
+      }
+    }
+    
     const [rows] = await db.execute(`
       SELECT DISTINCT c.*, cs.name as status_name, cs.color as status_color
       FROM customers c
       LEFT JOIN customer_statuses cs ON c.status_id = cs.id
       WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
-      AND (
-        c.last_follow_up_time IS NULL 
-        OR DATE(c.last_follow_up_time) < CURDATE()
-        OR EXISTS (
-          SELECT 1 FROM reminders r
-          WHERE r.customer_id = c.id 
-          AND r.is_completed = 0
-          AND DATE(r.reminder_time) <= CURDATE()
-        )
+      AND NOT EXISTS (
+        SELECT 1 FROM follow_ups f 
+        WHERE f.customer_id = c.id 
+        AND DATE(f.created_at) = CURDATE()
       )
-      ORDER BY 
-        CASE 
-          WHEN c.last_follow_up_time IS NULL THEN 0 
-          ELSE 1 
-        END ASC,
-        c.last_follow_up_time ASC,
-        c.created_at ASC
+      ORDER BY c.created_at ASC
     `);
     return rows;
   },
@@ -170,22 +261,62 @@ const Customer = {
       WHERE cs.name = '已成交'
     `);
     
-    const [todayFollowUpRows] = await db.execute(`
-      SELECT COUNT(DISTINCT c.id) as count
-      FROM customers c
-      LEFT JOIN customer_statuses cs ON c.status_id = cs.id
-      WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
-      AND (
-        c.last_follow_up_time IS NULL 
-        OR DATE(c.last_follow_up_time) < CURDATE()
-        OR EXISTS (
-          SELECT 1 FROM reminders r
-          WHERE r.customer_id = c.id 
-          AND r.is_completed = 0
-          AND DATE(r.reminder_time) <= CURDATE()
+    let todayFollowUpsCount = 0;
+    
+    if (useNewFields) {
+      try {
+        const [todayFollowUpRows] = await db.execute(`
+          SELECT COUNT(DISTINCT c.id) as count
+          FROM customers c
+          LEFT JOIN customer_statuses cs ON c.status_id = cs.id
+          WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
+          AND (
+            c.last_follow_up_time IS NULL 
+            OR DATE(c.last_follow_up_time) < CURDATE()
+            OR EXISTS (
+              SELECT 1 FROM reminders r
+              WHERE r.customer_id = c.id 
+              AND r.is_completed = 0
+              AND DATE(r.reminder_time) <= CURDATE()
+            )
+          )
+        `);
+        todayFollowUpsCount = todayFollowUpRows[0].count || 0;
+      } catch (error) {
+        if (error.code === 'ER_BAD_FIELD_ERROR' || error.errno === 1054) {
+          console.warn('字段 last_follow_up_time 不存在，切换到兼容模式');
+          useNewFields = false;
+          
+          const [fallbackRows] = await db.execute(`
+            SELECT COUNT(DISTINCT c.id) as count
+            FROM customers c
+            LEFT JOIN customer_statuses cs ON c.status_id = cs.id
+            WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
+            AND NOT EXISTS (
+              SELECT 1 FROM follow_ups f 
+              WHERE f.customer_id = c.id 
+              AND DATE(f.created_at) = CURDATE()
+            )
+          `);
+          todayFollowUpsCount = fallbackRows[0].count || 0;
+        } else {
+          throw error;
+        }
+      }
+    } else {
+      const [fallbackRows] = await db.execute(`
+        SELECT COUNT(DISTINCT c.id) as count
+        FROM customers c
+        LEFT JOIN customer_statuses cs ON c.status_id = cs.id
+        WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
+        AND NOT EXISTS (
+          SELECT 1 FROM follow_ups f 
+          WHERE f.customer_id = c.id 
+          AND DATE(f.created_at) = CURDATE()
         )
-      )
-    `);
+      `);
+      todayFollowUpsCount = fallbackRows[0].count || 0;
+    }
     
     const [pendingRemindersRows] = await db.execute(`
       SELECT COUNT(*) as count FROM reminders 
@@ -196,18 +327,38 @@ const Customer = {
     return {
       totalCustomers: totalRows[0].count || 0,
       closedDeals: closedRows[0].count || 0,
-      todayFollowUps: todayFollowUpRows[0].count || 0,
+      todayFollowUps: todayFollowUpsCount,
       pendingReminders: pendingRemindersRows[0].count || 0
     };
   },
 
   getStatusDistribution: async () => {
+    if (useIsActiveField) {
+      try {
+        const [rows] = await db.execute(`
+          SELECT cs.id as status_id, cs.name as status_name, cs.color, COUNT(c.id) as count
+          FROM customer_statuses cs
+          LEFT JOIN customers c ON cs.id = c.status_id
+          WHERE cs.is_active = 1
+          GROUP BY cs.id, cs.name, cs.color, cs.sort_order
+          ORDER BY cs.sort_order
+        `);
+        return rows;
+      } catch (error) {
+        if (error.code === 'ER_BAD_FIELD_ERROR' || error.errno === 1054) {
+          console.warn('字段 is_active 不存在，切换到兼容模式');
+          useIsActiveField = false;
+        } else {
+          throw error;
+        }
+      }
+    }
+    
     const [rows] = await db.execute(`
       SELECT cs.id as status_id, cs.name as status_name, cs.color, COUNT(c.id) as count
       FROM customer_statuses cs
       LEFT JOIN customers c ON cs.id = c.status_id
-      WHERE cs.is_active = 1
-      GROUP BY cs.id, cs.name, cs.color, cs.sort_order
+      GROUP BY cs.id, cs.name, cs.color
       ORDER BY cs.sort_order
     `);
     return rows;
