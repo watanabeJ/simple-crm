@@ -1,4 +1,4 @@
-const { Customer } = require('../models/Customer');
+const { Customer, TERMINAL_STATUSES } = require('../models/Customer');
 
 const customerController = {
   getAll: async (req, res) => {
@@ -64,11 +64,18 @@ const customerController = {
   update: async (req, res) => {
     try {
       const { id } = req.params;
-      const { name, phone, email, source, status_id, budget, requirement, probability } = req.body;
+      let { name, phone, email, source, status_id, budget, requirement, probability } = req.body;
       
       const existingCustomer = await Customer.getById(id);
       if (!existingCustomer) {
         return res.status(404).json({ error: '客户不存在' });
+      }
+      
+      if (status_id !== undefined && status_id !== null) {
+        const statusName = await Customer.getStatusNameById(status_id);
+        if (statusName === '已成交') {
+          probability = 100;
+        }
       }
       
       const updated = await Customer.update(id, {

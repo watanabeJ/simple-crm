@@ -8,14 +8,77 @@
     </div>
     
     <div class="card">
-      <div class="filter-section">
-        <label for="status-filter">状态筛选:</label>
-        <select id="status-filter" v-model="selectedStatus" @change="filterCustomers" class="form-control" style="width: 200px;">
-          <option value="">全部状态</option>
-          <option v-for="status in statuses" :key="status.id" :value="status.id">
-            {{ status.name }}
-          </option>
-        </select>
+      <div class="status-tabs">
+        <button 
+          class="status-tab" 
+          :class="{ active: activeTab === 'all' }"
+          @click="switchTab('all')"
+        >
+          总览
+        </button>
+        <button 
+          v-for="status in activeStatuses" 
+          :key="status.id"
+          class="status-tab" 
+          :class="{ active: activeTab === status.id }"
+          @click="switchTab(status.id)"
+        >
+          <span class="status-dot" :style="{ backgroundColor: status.color }"></span>
+          {{ status.name }}
+        </button>
+      </div>
+      
+      <div v-if="activeTab === 'all'" class="filter-section">
+        <div class="filter-row">
+          <div class="filter-item">
+            <label>状态:</label>
+            <select v-model="filters.status_id" @change="applyFilters" class="form-control">
+              <option value="">全部状态</option>
+              <option v-for="status in statuses" :key="status.id" :value="status.id">
+                {{ status.name }}
+              </option>
+            </select>
+          </div>
+          
+          <div class="filter-item">
+            <label>成交概率:</label>
+            <select v-model="filters.probability_range" @change="applyFilters" class="form-control">
+              <option value="">全部</option>
+              <option value="high">高 (≥70%)</option>
+              <option value="medium">中 (40%-69%)</option>
+              <option value="low">低 (<40%)</option>
+            </select>
+          </div>
+          
+          <div class="filter-item">
+            <label>更新时间:</label>
+            <input type="date" v-model="filters.updated_after" @change="applyFilters" class="form-control">
+            <span>至</span>
+            <input type="date" v-model="filters.updated_before" @change="applyFilters" class="form-control">
+          </div>
+        </div>
+        
+        <div class="filter-row">
+          <div class="filter-item">
+            <label>排序:</label>
+            <select v-model="filters.sort_by" @change="applyFilters" class="form-control">
+              <option value="updated_at">最近更新</option>
+              <option value="created_at">创建时间</option>
+              <option value="probability">成交概率</option>
+              <option value="name">客户姓名</option>
+            </select>
+            <select v-model="filters.sort_order" @change="applyFilters" class="form-control" style="width: 100px;">
+              <option value="desc">降序</option>
+              <option value="asc">升序</option>
+            </select>
+          </div>
+          
+          <div class="filter-item">
+            <button @click="resetFilters" class="btn btn-secondary btn-sm">
+              重置筛选
+            </button>
+          </div>
+        </div>
       </div>
     </div>
     
@@ -220,16 +283,17 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, computed, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { customerApi, statusApi } from '@/api/modules'
 
 const router = useRouter()
+const route = useRoute()
 
 const loading = ref(false)
 const customers = ref([])
 const statuses = ref([])
-const selectedStatus = ref('')
+const activeTab = ref('all')
 
 const showModal = ref(false)
 const isEdit = ref(false)
@@ -250,6 +314,19 @@ const defaultFormData = () => ({
 })
 
 const formData = ref(defaultFormData())
+
+const filters = ref({
+  status_id: '',
+  probability_range: '',
+  updated_after: '',
+  updated_before: '',
+  sort_by: 'updated_at',
+  sort_order: 'desc'
+})
+
+const activeStatuses = computed(() => {
+  return statuses.value.filter(s => s.name !== '已成交' && s.name !== '已流失')
+})
 
 const formatDate = (dateString) => {
   if (!dateString) return ''
@@ -272,14 +349,41 @@ const loadStatuses = async () => {
   }
 }
 
+const buildQueryParams = () => {
+  const params = {
+    sort_by: filters.value.sort_by,
+    sort_order: filters.value.sort_order
+  }
+  
+  if (activeTab.value !== 'all') {
+    params.status_id = activeTab.value
+  } else if (filters.value.status_id) {
+    params.status_id = filters.value.status_id
+  }
+  
+  if (filters.value.probability_range === 'high') {
+    params.min_probability = 70
+  } else if (filters.value.probability_range === 'medium') {
+    params.min_probability = 40
+    params.max_probability = 69
+  } else if (filters.value.probability_range === 'low') {
+    params.max_probability = 39
+  }
+  
+  if (filters.value.updated_after) {
+    params.updated_after = filters.value.updated_after
+  }
+  if (filters.value.updated_before) {
+    params.updated_before = filters.value.updated_before
+  }
+  
+  return params
+}
+
 const loadCustomers = async () => {
   loading.value = true
   try {
-    const params = {}
-    if (selectedStatus.value) {
-      params.status_id = selectedStatus.value
-    }
-    
+    const params = buildQueryParams()
     const response = await customerApi.getAll(params)
     customers.value = response.data
   } catch (error) {
@@ -289,7 +393,24 @@ const loadCustomers = async () => {
   }
 }
 
-const filterCustomers = () => {
+const switchTab = (tabId) => {
+  activeTab.value = tabId
+  loadCustomers()
+}
+
+const applyFilters = () => {
+  loadCustomers()
+}
+
+const resetFilters = () => {
+  filters.value = {
+    status_id: '',
+    probability_range: '',
+    updated_after: '',
+    updated_before: '',
+    sort_by: 'updated_at',
+    sort_order: 'desc'
+  }
   loadCustomers()
 }
 
@@ -370,6 +491,16 @@ const deleteCustomer = async () => {
   }
 }
 
+watch(
+  () => route.path,
+  (newPath) => {
+    if (newPath === '/customers') {
+      loadStatuses()
+      loadCustomers()
+    }
+  }
+)
+
 onMounted(() => {
   loadStatuses()
   loadCustomers()
@@ -377,10 +508,118 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.status-tabs {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #dee2e6;
+}
+
+.status-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+  background: white;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 0.9rem;
+}
+
+.status-tab:hover {
+  border-color: #667eea;
+  color: #667eea;
+}
+
+.status-tab.active {
+  background: #667eea;
+  border-color: #667eea;
+  color: white;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.filter-section {
+  margin-top: 1rem;
+}
+
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.filter-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.filter-item label {
+  font-size: 0.85rem;
+  color: #6c757d;
+  white-space: nowrap;
+}
+
+.filter-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.filter-section .form-control {
+  width: auto;
+  min-width: 120px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+.filter-section input[type="date"] {
+  min-width: 140px;
+}
+
+.filter-section .btn-sm {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.8rem;
+}
+
+.filter-section {
+  background: #f8f9fa;
+  padding: 1rem;
+  border-radius: 8px;
+}
+
+@media (max-width: 768px) {
+  .filter-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .filter-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .filter-section .form-control {
+    width: 100%;
+  }
+}
+
 .filter-section {
   display: flex;
   align-items: center;
   gap: 1rem;
+  flex-wrap: wrap;
 }
 
 .customer-name-link {

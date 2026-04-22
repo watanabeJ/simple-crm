@@ -21,13 +21,48 @@ const Customer = {
       LEFT JOIN customer_statuses cs ON c.status_id = cs.id
     `;
     const params = [];
+    const conditions = [];
     
     if (options.status_id) {
-      query += ' WHERE c.status_id = ?';
+      conditions.push('c.status_id = ?');
       params.push(options.status_id);
     }
     
-    query += ' ORDER BY c.updated_at DESC';
+    if (options.exclude_terminal === 'true') {
+      conditions.push('(cs.name IS NULL OR cs.name NOT IN ("已成交", "已流失"))');
+    }
+    
+    if (options.min_probability !== undefined && options.min_probability !== '') {
+      conditions.push('c.probability >= ?');
+      params.push(parseInt(options.min_probability));
+    }
+    
+    if (options.max_probability !== undefined && options.max_probability !== '') {
+      conditions.push('c.probability <= ?');
+      params.push(parseInt(options.max_probability));
+    }
+    
+    if (options.updated_after) {
+      conditions.push('DATE(c.updated_at) >= DATE(?)');
+      params.push(options.updated_after);
+    }
+    
+    if (options.updated_before) {
+      conditions.push('DATE(c.updated_at) <= DATE(?)');
+      params.push(options.updated_before);
+    }
+    
+    if (conditions.length > 0) {
+      query += ' WHERE ' + conditions.join(' AND ');
+    }
+    
+    const sortField = options.sort_by || 'updated_at';
+    const sortOrder = options.sort_order === 'asc' ? 'ASC' : 'DESC';
+    
+    const validSortFields = ['updated_at', 'created_at', 'probability', 'name'];
+    const finalSortField = validSortFields.includes(sortField) ? sortField : 'updated_at';
+    
+    query += ` ORDER BY c.${finalSortField} ${sortOrder}`;
     
     const [rows] = await db.execute(query, params);
     return rows;
@@ -248,6 +283,14 @@ const Customer = {
       SELECT id FROM customer_statuses WHERE name = ? LIMIT 1
     `, [statusName]);
     return rows[0]?.id || null;
+  },
+
+  getStatusNameById: async (statusId) => {
+    if (!statusId) return null;
+    const [rows] = await db.execute(`
+      SELECT name FROM customer_statuses WHERE id = ? LIMIT 1
+    `, [statusId]);
+    return rows[0]?.name || null;
   },
 
   getStats: async () => {

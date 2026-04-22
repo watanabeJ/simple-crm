@@ -12,19 +12,34 @@ const Reminder = {
       LEFT JOIN customers c ON r.customer_id = c.id
     `;
     const params = [];
+    const conditions = [];
     
     if (options.is_completed !== undefined) {
-      query += ' WHERE r.is_completed = ?';
+      conditions.push('r.is_completed = ?');
       params.push(options.is_completed);
     }
     
     if (options.today) {
-      if (params.length > 0) {
-        query += ' AND';
-      } else {
-        query += ' WHERE';
-      }
-      query += ' DATE(r.reminder_time) = CURDATE()';
+      conditions.push('DATE(r.reminder_time) = CURDATE()');
+    }
+    
+    if (options.reminder_date) {
+      conditions.push('DATE(r.reminder_time) = DATE(?)');
+      params.push(options.reminder_date);
+    }
+    
+    if (options.reminder_after) {
+      conditions.push('DATE(r.reminder_time) >= DATE(?)');
+      params.push(options.reminder_after);
+    }
+    
+    if (options.reminder_before) {
+      conditions.push('DATE(r.reminder_time) <= DATE(?)');
+      params.push(options.reminder_before);
+    }
+    
+    if (conditions.length > 0) {
+      query += ' WHERE ' + conditions.join(' AND ');
     }
     
     if (usePriorityField) {

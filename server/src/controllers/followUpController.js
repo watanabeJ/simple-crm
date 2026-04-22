@@ -86,6 +86,10 @@ const followUpController = {
         if (targetStatusId) {
           customerUpdateData.status_id = targetStatusId;
         }
+        
+        if (targetStatusName === '已成交') {
+          customerUpdateData.probability = 100;
+        }
       }
       
       await Customer.updateFollowUpInfo(customer_id, customerUpdateData);
@@ -154,6 +158,10 @@ const followUpController = {
           const targetStatusId = await Customer.getStatusIdByName(targetStatusName);
           if (targetStatusId) {
             customerUpdateData.status_id = targetStatusId;
+          }
+          
+          if (targetStatusName === '已成交') {
+            customerUpdateData.probability = 100;
           }
         }
         

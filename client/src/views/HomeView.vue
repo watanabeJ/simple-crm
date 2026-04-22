@@ -255,11 +255,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, computed, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { customerApi, reminderApi, statusApi, followUpApi } from '@/api/modules'
 
 const router = useRouter()
+const route = useRoute()
 
 const loading = ref(false)
 const followUpsLoading = ref(false)
@@ -431,11 +432,24 @@ const handleAddCustomer = async () => {
   }
 }
 
-onMounted(() => {
+const refreshDashboard = () => {
   loadStatuses().then(() => {
     loadStatusDistribution()
   })
   loadTodayFollowUps()
+}
+
+watch(
+  () => route.path,
+  (newPath) => {
+    if (newPath === '/' || newPath === '') {
+      refreshDashboard()
+    }
+  }
+)
+
+onMounted(() => {
+  refreshDashboard()
 })
 </script>
 

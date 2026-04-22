@@ -9,18 +9,46 @@
     
     <div class="card">
       <div class="filter-section">
-        <label for="status-filter">筛选:</label>
-        <select id="status-filter" v-model="filterStatus" @change="loadReminders" class="form-control" style="width: 150px;">
-          <option value="">全部</option>
-          <option value="pending">待完成</option>
-          <option value="completed">已完成</option>
-        </select>
-        
-        <label for="date-filter" style="margin-left: 1rem;">日期:</label>
-        <select id="date-filter" v-model="filterDate" @change="loadReminders" class="form-control" style="width: 150px;">
-          <option value="">全部日期</option>
-          <option value="today">今天</option>
-        </select>
+        <div class="filter-row">
+          <div class="filter-item">
+            <label>状态:</label>
+            <select v-model="filters.is_completed" @change="loadReminders" class="form-control">
+              <option value="">全部</option>
+              <option value="pending">待完成</option>
+              <option value="completed">已完成</option>
+            </select>
+          </div>
+          
+          <div class="filter-item">
+            <label>日期范围:</label>
+            <select v-model="filters.date_mode" @change="handleDateModeChange" class="form-control">
+              <option value="all">全部日期</option>
+              <option value="today">今天</option>
+              <option value="tomorrow">明天</option>
+              <option value="this_week">本周</option>
+              <option value="custom">自定义</option>
+            </select>
+          </div>
+          
+          <div v-if="filters.date_mode === 'custom'" class="filter-item">
+            <input type="date" v-model="filters.reminder_date" @change="loadReminders" class="form-control">
+          </div>
+          
+          <div class="filter-item">
+            <label>分组方式:</label>
+            <select v-model="groupBy" @change="updateGroupedReminders" class="form-control">
+              <option value="date">按日期</option>
+              <option value="status">按状态</option>
+              <option value="none">不分组</option>
+            </select>
+          </div>
+          
+          <div class="filter-item">
+            <button @click="resetFilters" class="btn btn-secondary btn-sm">
+              重置
+            </button>
+          </div>
+        </div>
       </div>
     </div>
     
@@ -33,67 +61,217 @@
       <button @click="openAddModal" class="btn btn-primary">添加提醒</button>
     </div>
     
-    <div v-else class="reminders-list">
-      <div 
-        v-for="reminder in reminders" 
-        :key="reminder.id" 
-        class="reminder-card"
-        :class="{ 'reminder-completed': reminder.is_completed, 'reminder-overdue': isOverdue(reminder) }"
-      >
-        <div class="reminder-card-header">
-          <div class="reminder-customer">
-            <span class="customer-name">{{ reminder.customer_name }}</span>
-            <span v-if="reminder.customer_phone" class="customer-phone">
-              📞 {{ reminder.customer_phone }}
-            </span>
+    <div v-else>
+      <template v-if="groupBy === 'date'">
+        <div v-for="(group, dateKey) in groupedByDate" :key="dateKey" class="date-group">
+          <div class="group-header">
+            <h3 class="group-title">
+              <span class="date-icon">{{ getDateIcon(dateKey) }}</span>
+              {{ formatDateLabel(dateKey) }}
+              <span class="group-count">({{ group.length }}条)</span>
+            </h3>
           </div>
-          <div class="reminder-status">
-            <span v-if="reminder.is_completed" class="badge badge-success">已完成</span>
-            <span v-else-if="isOverdue(reminder)" class="badge badge-danger">已逾期</span>
-            <span v-else class="badge badge-primary">待处理</span>
+          <div class="reminders-list">
+            <div 
+              v-for="reminder in group" 
+              :key="reminder.id" 
+              class="reminder-card"
+              :class="{ 'reminder-completed': reminder.is_completed, 'reminder-overdue': isOverdue(reminder) }"
+            >
+              <div class="reminder-card-header">
+                <div class="reminder-customer">
+                  <span class="customer-name">{{ reminder.customer_name }}</span>
+                  <span v-if="reminder.customer_phone" class="customer-phone">
+                    📞 {{ reminder.customer_phone }}
+                  </span>
+                </div>
+                <div class="reminder-status">
+                  <span v-if="reminder.is_completed" class="badge badge-success">已完成</span>
+                  <span v-else-if="isOverdue(reminder)" class="badge badge-danger">已逾期</span>
+                  <span v-else class="badge badge-primary">待处理</span>
+                </div>
+              </div>
+              
+              <div class="reminder-card-body">
+                <div class="reminder-time">
+                  ⏰ {{ formatTime(reminder.reminder_time) }}
+                </div>
+                <div v-if="reminder.content" class="reminder-content">
+                  {{ reminder.content }}
+                </div>
+              </div>
+              
+              <div class="reminder-card-footer">
+                <div v-if="reminder.created_at" class="reminder-created">
+                  创建于: {{ formatDate(reminder.created_at) }}
+                </div>
+                <div v-if="reminder.completed_at" class="reminder-completed-at">
+                  完成于: {{ formatDate(reminder.completed_at) }}
+                </div>
+                
+                <div class="reminder-actions">
+                  <button 
+                    v-if="!reminder.is_completed" 
+                    @click="completeReminder(reminder.id)" 
+                    class="btn btn-success btn-sm"
+                  >
+                    完成
+                  </button>
+                  <router-link 
+                    :to="`/customers/${reminder.customer_id}`" 
+                    class="btn btn-secondary btn-sm"
+                  >
+                    查看客户
+                  </router-link>
+                  <button 
+                    @click="confirmDelete(reminder)" 
+                    class="btn btn-danger btn-sm"
+                  >
+                    删除
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        
-        <div class="reminder-card-body">
-          <div class="reminder-time">
-            ⏰ {{ formatDate(reminder.reminder_time) }}
+      </template>
+      
+      <template v-else-if="groupBy === 'status'">
+        <div v-for="(group, statusKey) in groupedByStatus" :key="statusKey" class="status-group">
+          <div class="group-header">
+            <h3 class="group-title">
+              <span class="status-icon" :class="statusKey">{{ getStatusIcon(statusKey) }}</span>
+              {{ getStatusLabel(statusKey) }}
+              <span class="group-count">({{ group.length }}条)</span>
+            </h3>
           </div>
-          <div v-if="reminder.content" class="reminder-content">
-            {{ reminder.content }}
+          <div class="reminders-list">
+            <div 
+              v-for="reminder in group" 
+              :key="reminder.id" 
+              class="reminder-card"
+              :class="{ 'reminder-completed': reminder.is_completed, 'reminder-overdue': isOverdue(reminder) }"
+            >
+              <div class="reminder-card-header">
+                <div class="reminder-customer">
+                  <span class="customer-name">{{ reminder.customer_name }}</span>
+                  <span v-if="reminder.customer_phone" class="customer-phone">
+                    📞 {{ reminder.customer_phone }}
+                  </span>
+                </div>
+                <div class="reminder-date">
+                  📅 {{ formatDate(reminder.reminder_time) }}
+                </div>
+              </div>
+              
+              <div class="reminder-card-body">
+                <div class="reminder-time">
+                  ⏰ {{ formatTime(reminder.reminder_time) }}
+                </div>
+                <div v-if="reminder.content" class="reminder-content">
+                  {{ reminder.content }}
+                </div>
+              </div>
+              
+              <div class="reminder-card-footer">
+                <div v-if="reminder.created_at" class="reminder-created">
+                  创建于: {{ formatDate(reminder.created_at) }}
+                </div>
+                <div v-if="reminder.completed_at" class="reminder-completed-at">
+                  完成于: {{ formatDate(reminder.completed_at) }}
+                </div>
+                
+                <div class="reminder-actions">
+                  <button 
+                    v-if="!reminder.is_completed" 
+                    @click="completeReminder(reminder.id)" 
+                    class="btn btn-success btn-sm"
+                  >
+                    完成
+                  </button>
+                  <router-link 
+                    :to="`/customers/${reminder.customer_id}`" 
+                    class="btn btn-secondary btn-sm"
+                  >
+                    查看客户
+                  </router-link>
+                  <button 
+                    @click="confirmDelete(reminder)" 
+                    class="btn btn-danger btn-sm"
+                  >
+                    删除
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        
-        <div class="reminder-card-footer">
-          <div v-if="reminder.created_at" class="reminder-created">
-            创建于: {{ formatDate(reminder.created_at) }}
-          </div>
-          <div v-if="reminder.completed_at" class="reminder-completed-at">
-            完成于: {{ formatDate(reminder.completed_at) }}
-          </div>
-          
-          <div class="reminder-actions">
-            <button 
-              v-if="!reminder.is_completed" 
-              @click="completeReminder(reminder.id)" 
-              class="btn btn-success btn-sm"
-            >
-              完成
-            </button>
-            <router-link 
-              :to="`/customers/${reminder.customer_id}`" 
-              class="btn btn-secondary btn-sm"
-            >
-              查看客户
-            </router-link>
-            <button 
-              @click="confirmDelete(reminder)" 
-              class="btn btn-danger btn-sm"
-            >
-              删除
-            </button>
+      </template>
+      
+      <template v-else>
+        <div class="reminders-list">
+          <div 
+            v-for="reminder in reminders" 
+            :key="reminder.id" 
+            class="reminder-card"
+            :class="{ 'reminder-completed': reminder.is_completed, 'reminder-overdue': isOverdue(reminder) }"
+          >
+            <div class="reminder-card-header">
+              <div class="reminder-customer">
+                <span class="customer-name">{{ reminder.customer_name }}</span>
+                <span v-if="reminder.customer_phone" class="customer-phone">
+                  📞 {{ reminder.customer_phone }}
+                </span>
+              </div>
+              <div class="reminder-status">
+                <span v-if="reminder.is_completed" class="badge badge-success">已完成</span>
+                <span v-else-if="isOverdue(reminder)" class="badge badge-danger">已逾期</span>
+                <span v-else class="badge badge-primary">待处理</span>
+              </div>
+            </div>
+            
+            <div class="reminder-card-body">
+              <div class="reminder-time">
+                ⏰ {{ formatDate(reminder.reminder_time) }} {{ formatTime(reminder.reminder_time) }}
+              </div>
+              <div v-if="reminder.content" class="reminder-content">
+                {{ reminder.content }}
+              </div>
+            </div>
+            
+            <div class="reminder-card-footer">
+              <div v-if="reminder.created_at" class="reminder-created">
+                创建于: {{ formatDate(reminder.created_at) }}
+              </div>
+              <div v-if="reminder.completed_at" class="reminder-completed-at">
+                完成于: {{ formatDate(reminder.completed_at) }}
+              </div>
+              
+              <div class="reminder-actions">
+                <button 
+                  v-if="!reminder.is_completed" 
+                  @click="completeReminder(reminder.id)" 
+                  class="btn btn-success btn-sm"
+                >
+                  完成
+                </button>
+                <router-link 
+                  :to="`/customers/${reminder.customer_id}`" 
+                  class="btn btn-secondary btn-sm"
+                >
+                  查看客户
+                </router-link>
+                <button 
+                  @click="confirmDelete(reminder)" 
+                  class="btn btn-danger btn-sm"
+                >
+                  删除
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      </template>
     </div>
     
     <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
@@ -173,15 +351,16 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { reminderApi, customerApi } from '@/api/modules'
+
+const route = useRoute()
 
 const loading = ref(false)
 const reminders = ref([])
 const customers = ref([])
-
-const filterStatus = ref('')
-const filterDate = ref('')
+const groupBy = ref('date')
 
 const showModal = ref(false)
 const showDeleteConfirm = ref(false)
@@ -195,16 +374,121 @@ const defaultFormData = () => ({
 
 const formData = ref(defaultFormData())
 
+const filters = ref({
+  is_completed: '',
+  date_mode: 'all',
+  reminder_date: ''
+})
+
+const groupedByDate = computed(() => {
+  const groups = {}
+  reminders.value.forEach(reminder => {
+    const dateKey = formatDateKey(reminder.reminder_time)
+    if (!groups[dateKey]) {
+      groups[dateKey] = []
+    }
+    groups[dateKey].push(reminder)
+  })
+  return groups
+})
+
+const groupedByStatus = computed(() => {
+  const groups = {
+    pending: [],
+    overdue: [],
+    completed: []
+  }
+  reminders.value.forEach(reminder => {
+    if (reminder.is_completed) {
+      groups.completed.push(reminder)
+    } else if (isOverdue(reminder)) {
+      groups.overdue.push(reminder)
+    } else {
+      groups.pending.push(reminder)
+    }
+  })
+  return groups
+})
+
+const updateGroupedReminders = () => {
+}
+
 const formatDate = (dateString) => {
   if (!dateString) return ''
   const date = new Date(dateString)
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
+  return date.toLocaleDateString('zh-CN')
+}
+
+const formatTime = (dateString) => {
+  if (!dateString) return ''
+  const date = new Date(dateString)
+  return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+}
+
+const formatDateKey = (dateString) => {
+  if (!dateString) return ''
+  const date = new Date(dateString)
+  return date.toISOString().split('T')[0]
+}
+
+const formatDateLabel = (dateKey) => {
+  const today = new Date()
+  const todayStr = today.toISOString().split('T')[0]
+  
+  const tomorrow = new Date(today)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const tomorrowStr = tomorrow.toISOString().split('T')[0]
+  
+  if (dateKey === todayStr) {
+    return '今天'
+  } else if (dateKey === tomorrowStr) {
+    return '明天'
+  }
+  
+  const date = new Date(dateKey)
+  const weekDays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+  const weekDay = weekDays[date.getDay()]
+  
+  return `${date.getMonth() + 1}月${date.getDate()}日 ${weekDay}`
+}
+
+const getDateIcon = (dateKey) => {
+  const today = new Date()
+  const todayStr = today.toISOString().split('T')[0]
+  
+  const tomorrow = new Date(today)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const tomorrowStr = tomorrow.toISOString().split('T')[0]
+  
+  if (dateKey === todayStr) {
+    return '📅'
+  } else if (dateKey === tomorrowStr) {
+    return '⏳'
+  }
+  
+  const date = new Date(dateKey)
+  if (date < today) {
+    return '⚠️'
+  }
+  return '📆'
+}
+
+const getStatusLabel = (statusKey) => {
+  const labels = {
+    pending: '待处理',
+    overdue: '已逾期',
+    completed: '已完成'
+  }
+  return labels[statusKey] || statusKey
+}
+
+const getStatusIcon = (statusKey) => {
+  const icons = {
+    pending: '⏰',
+    overdue: '🔥',
+    completed: '✅'
+  }
+  return icons[statusKey] || '📝'
 }
 
 const isOverdue = (reminder) => {
@@ -223,21 +507,42 @@ const loadCustomers = async () => {
   }
 }
 
+const buildQueryParams = () => {
+  const params = {}
+  
+  if (filters.value.is_completed === 'pending') {
+    params.is_completed = false
+  } else if (filters.value.is_completed === 'completed') {
+    params.is_completed = true
+  }
+  
+  const today = new Date()
+  const todayStr = today.toISOString().split('T')[0]
+  
+  if (filters.value.date_mode === 'today') {
+    params.reminder_date = todayStr
+  } else if (filters.value.date_mode === 'tomorrow') {
+    const tomorrow = new Date(today)
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    params.reminder_date = tomorrow.toISOString().split('T')[0]
+  } else if (filters.value.date_mode === 'this_week') {
+    const weekStart = new Date(today)
+    weekStart.setDate(today.getDate() - today.getDay())
+    const weekEnd = new Date(weekStart)
+    weekEnd.setDate(weekStart.getDate() + 6)
+    params.reminder_after = weekStart.toISOString().split('T')[0]
+    params.reminder_before = weekEnd.toISOString().split('T')[0]
+  } else if (filters.value.date_mode === 'custom' && filters.value.reminder_date) {
+    params.reminder_date = filters.value.reminder_date
+  }
+  
+  return params
+}
+
 const loadReminders = async () => {
   loading.value = true
   try {
-    const params = {}
-    
-    if (filterStatus.value === 'pending') {
-      params.is_completed = false
-    } else if (filterStatus.value === 'completed') {
-      params.is_completed = true
-    }
-    
-    if (filterDate.value === 'today') {
-      params.today = true
-    }
-    
+    const params = buildQueryParams()
     const response = await reminderApi.getAll(params)
     reminders.value = response.data
   } catch (error) {
@@ -245,6 +550,23 @@ const loadReminders = async () => {
   } finally {
     loading.value = false
   }
+}
+
+const handleDateModeChange = () => {
+  if (filters.value.date_mode !== 'custom') {
+    filters.value.reminder_date = ''
+  }
+  loadReminders()
+}
+
+const resetFilters = () => {
+  filters.value = {
+    is_completed: '',
+    date_mode: 'all',
+    reminder_date: ''
+  }
+  groupBy.value = 'date'
+  loadReminders()
 }
 
 const openAddModal = () => {
@@ -312,6 +634,16 @@ const deleteReminder = async () => {
   }
 }
 
+watch(
+  () => route.path,
+  (newPath) => {
+    if (newPath === '/reminders') {
+      loadCustomers()
+      loadReminders()
+    }
+  }
+)
+
 onMounted(() => {
   loadCustomers()
   loadReminders()
@@ -321,9 +653,74 @@ onMounted(() => {
 <style scoped>
 .filter-section {
   display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.filter-item {
+  display: flex;
   align-items: center;
   gap: 0.5rem;
-  flex-wrap: wrap;
+}
+
+.filter-item label {
+  font-size: 0.85rem;
+  color: #6c757d;
+  white-space: nowrap;
+}
+
+.filter-section .form-control {
+  width: auto;
+  min-width: 120px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+.filter-section input[type="date"] {
+  min-width: 140px;
+}
+
+.filter-section .btn-sm {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.8rem;
+}
+
+.date-group,
+.status-group {
+  margin-bottom: 2rem;
+}
+
+.group-header {
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid #e9ecef;
+}
+
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.1rem;
+  color: #2c3e50;
+  margin: 0;
+}
+
+.date-icon,
+.status-icon {
+  font-size: 1.2rem;
+}
+
+.group-count {
+  font-size: 0.85rem;
+  color: #6c757d;
+  font-weight: normal;
 }
 
 .reminders-list {
@@ -361,6 +758,8 @@ onMounted(() => {
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 0.8rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .reminder-customer {
@@ -377,6 +776,12 @@ onMounted(() => {
 .customer-phone {
   font-size: 0.85rem;
   color: #6c757d;
+}
+
+.reminder-date {
+  font-size: 0.9rem;
+  color: #667eea;
+  font-weight: 500;
 }
 
 .reminder-card-body {
@@ -418,17 +823,18 @@ onMounted(() => {
 }
 
 @media (max-width: 768px) {
-  .filter-section {
+  .filter-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .filter-item {
     flex-direction: column;
     align-items: stretch;
   }
   
   .filter-section .form-control {
     width: 100% !important;
-  }
-  
-  .filter-section label {
-    margin: 0.5rem 0 0.2rem 0;
   }
   
   .reminders-list {
