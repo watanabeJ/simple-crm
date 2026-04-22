@@ -1,4 +1,4 @@
-const Customer = require('../models/Customer');
+const { Customer } = require('../models/Customer');
 
 const customerController = {
   getAll: async (req, res) => {
