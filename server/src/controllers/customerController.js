@@ -3,14 +3,57 @@ const { Customer, TERMINAL_STATUSES } = require('../models/Customer');
 const customerController = {
   getAll: async (req, res) => {
     try {
-      const { status_id } = req.query;
+      const { 
+        status_id, 
+        min_probability, 
+        max_probability, 
+        updated_after, 
+        updated_before, 
+        sort_by, 
+        sort_order,
+        exclude_terminal
+      } = req.query;
+      
       const options = {};
       
       if (status_id) {
         options.status_id = status_id;
       }
       
+      if (min_probability !== undefined && min_probability !== '') {
+        options.min_probability = min_probability;
+      }
+      
+      if (max_probability !== undefined && max_probability !== '') {
+        options.max_probability = max_probability;
+      }
+      
+      if (updated_after) {
+        options.updated_after = updated_after;
+      }
+      
+      if (updated_before) {
+        options.updated_before = updated_before;
+      }
+      
+      if (sort_by) {
+        options.sort_by = sort_by;
+      }
+      
+      if (sort_order) {
+        options.sort_order = sort_order;
+      }
+      
+      if (exclude_terminal) {
+        options.exclude_terminal = exclude_terminal;
+      }
+      
+      console.log('[客户列表查询] 参数:', JSON.stringify(options, null, 2));
+      
       const customers = await Customer.getAll(options);
+      
+      console.log('[客户列表查询] 返回记录数:', customers.length);
+      
       res.json(customers);
     } catch (error) {
       console.error('获取客户列表失败:', error);

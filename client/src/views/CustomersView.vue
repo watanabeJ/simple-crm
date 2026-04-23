@@ -380,12 +380,80 @@ const buildQueryParams = () => {
   return params
 }
 
+const buildUrlParams = () => {
+  const params = {}
+  
+  if (activeTab.value !== 'all') {
+    params.tab = activeTab.value
+  }
+  
+  if (activeTab.value === 'all' && filters.value.status_id) {
+    params.status = filters.value.status_id
+  }
+  
+  if (filters.value.probability_range) {
+    params.prob = filters.value.probability_range
+  }
+  
+  if (filters.value.updated_after) {
+    params.from = filters.value.updated_after
+  }
+  if (filters.value.updated_before) {
+    params.to = filters.value.updated_before
+  }
+  
+  if (filters.value.sort_by && filters.value.sort_by !== 'updated_at') {
+    params.sort = filters.value.sort_by
+  }
+  
+  if (filters.value.sort_order && filters.value.sort_order !== 'desc') {
+    params.order = filters.value.sort_order
+  }
+  
+  return params
+}
+
+const loadFromUrl = () => {
+  const query = route.query
+  
+  if (query.tab) {
+    activeTab.value = query.tab
+  } else {
+    activeTab.value = 'all'
+  }
+  
+  if (activeTab.value === 'all') {
+    filters.value.status_id = query.status || ''
+  } else {
+    filters.value.status_id = ''
+  }
+  
+  filters.value.probability_range = query.prob || ''
+  filters.value.updated_after = query.from || ''
+  filters.value.updated_before = query.to || ''
+  filters.value.sort_by = query.sort || 'updated_at'
+  filters.value.sort_order = query.order || 'desc'
+}
+
+const updateUrl = () => {
+  const params = buildUrlParams()
+  
+  router.replace({
+    path: '/customers',
+    query: Object.keys(params).length > 0 ? params : {}
+  })
+}
+
 const loadCustomers = async () => {
   loading.value = true
   try {
     const params = buildQueryParams()
+    console.log('[客户列表] 请求参数:', JSON.stringify(params, null, 2))
     const response = await customerApi.getAll(params)
+    console.log('[客户列表] 返回数据数:', response.data?.length || 0)
     customers.value = response.data
+    
+    updateUrl()
   } catch (error) {
     console.error('获取客户列表失败:', error)
   } finally {
@@ -395,6 +463,9 @@ const loadCustomers = async () => {
 
 const switchTab = (tabId) => {
   activeTab.value = tabId
+  if (tabId !== 'all') {
+    filters.value.status_id = ''
+  }
   loadCustomers()
 }
 
@@ -411,6 +482,7 @@ const resetFilters = () => {
     sort_by: 'updated_at',
     sort_order: 'desc'
   }
+  activeTab.value = 'all'
   loadCustomers()
 }
 
@@ -495,6 +567,7 @@ watch(
   () => route.path,
   (newPath) => {
     if (newPath === '/customers') {
+      loadFromUrl()
       loadStatuses()
       loadCustomers()
     }
@@ -502,6 +575,7 @@ watch(
 )
 
 onMounted(() => {
+  loadFromUrl()
   loadStatuses()
   loadCustomers()
 })
