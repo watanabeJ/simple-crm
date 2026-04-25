@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import CustomersView from '../views/CustomersView.vue'
 import CustomerDetailView from '../views/CustomerDetailView.vue'
-import RemindersView from '../views/RemindersView.vue'
+import FollowUpsView from '../views/FollowUpsView.vue'
 
 const routes = [
   {
@@ -21,9 +21,9 @@ const routes = [
     component: CustomerDetailView
   },
   {
-    path: '/reminders',
-    name: 'reminders',
-    component: RemindersView
+    path: '/follow-ups',
+    name: 'follow-ups',
+    component: FollowUpsView
   }
 ]
 

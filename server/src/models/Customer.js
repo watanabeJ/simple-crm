@@ -235,27 +235,15 @@ const Customer = {
           LEFT JOIN customer_statuses cs ON c.status_id = cs.id
           WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
           AND (
-            c.last_follow_up_time IS NULL 
-            OR DATE(c.last_follow_up_time) < CURDATE()
-            OR EXISTS (
-              SELECT 1 FROM reminders r
-              WHERE r.customer_id = c.id 
-              AND r.is_completed = 0
-              AND DATE(r.reminder_time) <= CURDATE()
-            )
+            c.next_follow_up_time IS NOT NULL 
+            AND DATE(c.next_follow_up_time) = CURDATE()
           )
-          ORDER BY 
-            CASE 
-              WHEN c.last_follow_up_time IS NULL THEN 0 
-              ELSE 1 
-            END ASC,
-            c.last_follow_up_time ASC,
-            c.created_at ASC
+          ORDER BY c.next_follow_up_time ASC, c.created_at ASC
         `);
         return rows;
       } catch (error) {
         if (error.code === 'ER_BAD_FIELD_ERROR' || error.errno === 1054) {
-          console.warn('字段 last_follow_up_time 不存在，切换到兼容模式');
+          console.warn('字段 next_follow_up_time 不存在，切换到兼容模式');
           useNewFields = false;
         } else {
           throw error;
@@ -313,21 +301,13 @@ const Customer = {
           FROM customers c
           LEFT JOIN customer_statuses cs ON c.status_id = cs.id
           WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
-          AND (
-            c.last_follow_up_time IS NULL 
-            OR DATE(c.last_follow_up_time) < CURDATE()
-            OR EXISTS (
-              SELECT 1 FROM reminders r
-              WHERE r.customer_id = c.id 
-              AND r.is_completed = 0
-              AND DATE(r.reminder_time) <= CURDATE()
-            )
-          )
+          AND c.next_follow_up_time IS NOT NULL 
+          AND DATE(c.next_follow_up_time) = CURDATE()
         `);
         todayFollowUpsCount = todayFollowUpRows[0].count || 0;
       } catch (error) {
         if (error.code === 'ER_BAD_FIELD_ERROR' || error.errno === 1054) {
-          console.warn('字段 last_follow_up_time 不存在，切换到兼容模式');
+          console.warn('字段 next_follow_up_time 不存在，切换到兼容模式');
           useNewFields = false;
           
           const [fallbackRows] = await db.execute(`
@@ -361,17 +341,10 @@ const Customer = {
       todayFollowUpsCount = fallbackRows[0].count || 0;
     }
     
-    const [pendingRemindersRows] = await db.execute(`
-      SELECT COUNT(*) as count FROM reminders 
-      WHERE is_completed = 0
-      AND DATE(reminder_time) <= CURDATE()
-    `);
-    
     return {
       totalCustomers: totalRows[0].count || 0,
       closedDeals: closedRows[0].count || 0,
-      todayFollowUps: todayFollowUpsCount,
-      pendingReminders: pendingRemindersRows[0].count || 0
+      todayFollowUps: todayFollowUpsCount
     };
   },
 

@@ -5,7 +5,7 @@
       <nav class="main-nav">
         <router-link to="/" class="nav-link">首页</router-link>
         <router-link to="/customers" class="nav-link">客户管理</router-link>
-        <router-link to="/reminders" class="nav-link">跟进提醒</router-link>
+        <router-link to="/follow-ups" class="nav-link">跟进记录</router-link>
       </nav>
     </header>
     <main class="app-main">

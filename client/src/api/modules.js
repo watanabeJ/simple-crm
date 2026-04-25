@@ -10,20 +10,12 @@ export const customerApi = {
 }
 
 export const followUpApi = {
+  getAll: (params = {}) => api.get('/follow-ups', { params }),
   getByCustomerId: (customerId) => api.get(`/follow-ups/customer/${customerId}`),
   getById: (id) => api.get(`/follow-ups/${id}`),
   create: (data) => api.post('/follow-ups', data),
   update: (id, data) => api.put(`/follow-ups/${id}`, data),
   delete: (id) => api.delete(`/follow-ups/${id}`)
-}
-
-export const reminderApi = {
-  getAll: (params = {}) => api.get('/reminders', { params }),
-  getById: (id) => api.get(`/reminders/${id}`),
-  create: (data) => api.post('/reminders', data),
-  update: (id, data) => api.put(`/reminders/${id}`, data),
-  complete: (id) => api.put(`/reminders/${id}/complete`),
-  delete: (id) => api.delete(`/reminders/${id}`)
 }
 
 export const statusApi = {

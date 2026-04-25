@@ -6,7 +6,6 @@ require('dotenv').config({ path: path.join(__dirname, '../../.env') });
 
 const customerRoutes = require('./routes/customers');
 const followUpRoutes = require('./routes/followUps');
-const reminderRoutes = require('./routes/reminders');
 const statusRoutes = require('./routes/statuses');
 
 const app = express();
@@ -18,7 +17,6 @@ app.use(bodyParser.urlencoded({ extended: true }));
 
 app.use('/api/customers', customerRoutes);
 app.use('/api/follow-ups', followUpRoutes);
-app.use('/api/reminders', reminderRoutes);
 app.use('/api/statuses', statusRoutes);
 
 app.get('/api/health', (req, res) => {

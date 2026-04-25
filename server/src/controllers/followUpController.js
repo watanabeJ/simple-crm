@@ -1,10 +1,68 @@
 const { FollowUp, VALID_RESULTS } = require('../models/FollowUp');
 const { Customer, STATUS_MAPPING, TERMINAL_STATUSES } = require('../models/Customer');
-const Reminder = require('../models/Reminder');
 
 const VALID_TYPES = ['电话', '微信', '面谈', '短信'];
 
 const followUpController = {
+  getAll: async (req, res) => {
+    try {
+      const { 
+        customer_name, 
+        created_after, 
+        created_before,
+        next_follow_up_after,
+        next_follow_up_before,
+        type,
+        sort_by,
+        sort_order
+      } = req.query;
+      
+      const options = {};
+      
+      if (customer_name) {
+        options.customer_name = customer_name;
+      }
+      
+      if (created_after) {
+        options.created_after = created_after;
+      }
+      
+      if (created_before) {
+        options.created_before = created_before;
+      }
+      
+      if (next_follow_up_after) {
+        options.next_follow_up_after = next_follow_up_after;
+      }
+      
+      if (next_follow_up_before) {
+        options.next_follow_up_before = next_follow_up_before;
+      }
+      
+      if (type) {
+        options.type = type;
+      }
+      
+      if (sort_by) {
+        options.sort_by = sort_by;
+      }
+      
+      if (sort_order) {
+        options.sort_order = sort_order;
+      }
+      
+      console.log('[跟进记录查询] 参数:', JSON.stringify(options, null, 2));
+      
+      const followUps = await FollowUp.getAll(options);
+      
+      console.log('[跟进记录查询] 返回记录数:', followUps.length);
+      
+      res.json(followUps);
+    } catch (error) {
+      console.error('获取跟进记录列表失败:', error);
+      res.status(500).json({ error: '获取跟进记录列表失败' });
+    }
+  },
   getByCustomerId: async (req, res) => {
     try {
       const { customer_id } = req.params;
@@ -93,16 +151,6 @@ const followUpController = {
       }
       
       await Customer.updateFollowUpInfo(customer_id, customerUpdateData);
-      
-      if (next_follow_up) {
-        await Reminder.create({
-          customer_id,
-          follow_up_id: followUpId,
-          reminder_time: next_follow_up,
-          content: `跟进提醒：${content.substring(0, 50)}...`,
-          priority: follow_result === '已预约看房' ? '高' : '中'
-        });
-      }
       
       const followUp = await FollowUp.getById(followUpId);
       const updatedCustomer = await Customer.getById(customer_id);

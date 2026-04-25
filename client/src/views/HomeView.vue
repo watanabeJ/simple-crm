@@ -41,19 +41,6 @@
           <span>✓</span>
         </div>
       </div>
-      
-      <div class="stat-card compact warning" @click="navigateToReminders">
-        <div class="stat-icon pending">
-          <span>⏰</span>
-        </div>
-        <div class="stat-content">
-          <div class="stat-value">{{ dashboardStats.pendingReminders }}</div>
-          <div class="stat-label">待完成提醒</div>
-        </div>
-        <div class="stat-trend warning">
-          <span>!</span>
-        </div>
-      </div>
     </div>
     
     <div class="dashboard-content">
@@ -191,9 +178,9 @@
               <span class="action-icon">👤</span>
               <span class="action-text">客户管理</span>
             </router-link>
-            <router-link to="/reminders" class="quick-action">
-              <span class="action-icon">⏰</span>
-              <span class="action-text">跟进提醒</span>
+            <router-link to="/follow-ups" class="quick-action">
+              <span class="action-icon">📝</span>
+              <span class="action-text">跟进记录</span>
             </router-link>
             <div class="quick-action" @click="showAddCustomer = true">
               <span class="action-icon">➕</span>
@@ -257,7 +244,7 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { customerApi, reminderApi, statusApi, followUpApi } from '@/api/modules'
+import { customerApi, statusApi, followUpApi } from '@/api/modules'
 
 const router = useRouter()
 const route = useRoute()
@@ -287,8 +274,7 @@ const dashboardStats = computed(() => {
   return {
     totalCustomers: total,
     todayFollowUps: todayFollowUps.value.length,
-    closedDeals: closed,
-    pendingReminders: 0
+    closedDeals: closed
   }
 })
 
@@ -341,11 +327,7 @@ const navigateToCustomers = () => {
 }
 
 const navigateToTodayFollowUps = () => {
-  router.push('/')
-}
-
-const navigateToReminders = () => {
-  router.push('/reminders')
+  router.push('/follow-ups')
 }
 
 const loadStatuses = async () => {
