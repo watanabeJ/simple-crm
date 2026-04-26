@@ -414,24 +414,6 @@ body {
   border-top: 1px solid #ecf0f1;
 }
 
-.probability-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.probability-fill {
-  height: 6px;
-  border-radius: 3px;
-  transition: width 0.3s ease;
-  width: 50px;
-}
-
-.probability-text {
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-
 .action-buttons {
   display: flex;
   gap: 0.4rem;

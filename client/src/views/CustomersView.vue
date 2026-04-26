@@ -41,16 +41,6 @@
           </div>
           
           <div class="filter-item">
-            <label>成交概率:</label>
-            <select v-model="filters.probability_range" @change="applyFilters" class="form-control">
-              <option value="">全部</option>
-              <option value="high">高 (≥70%)</option>
-              <option value="medium">中 (40%-69%)</option>
-              <option value="low">低 (<40%)</option>
-            </select>
-          </div>
-          
-          <div class="filter-item">
             <label>更新时间:</label>
             <input type="date" v-model="filters.updated_after" @change="applyFilters" class="form-control">
             <span>至</span>
@@ -64,7 +54,6 @@
             <select v-model="filters.sort_by" @change="applyFilters" class="form-control">
               <option value="updated_at">最近更新</option>
               <option value="created_at">创建时间</option>
-              <option value="probability">成交概率</option>
               <option value="name">客户姓名</option>
             </select>
             <select v-model="filters.sort_order" @change="applyFilters" class="form-control" style="width: 100px;">
@@ -98,7 +87,6 @@
             <th>客户姓名</th>
             <th>联系电话</th>
             <th>状态</th>
-            <th>成交概率</th>
             <th>预算范围</th>
             <th>更新时间</th>
             <th>操作</th>
@@ -116,15 +104,6 @@
               <span class="badge" :style="{ backgroundColor: customer.status_color }">
                 {{ customer.status_name || '未设置' }}
               </span>
-            </td>
-            <td>
-              <div class="probability-bar">
-                <div 
-                  class="probability-fill" 
-                  :style="{ width: customer.probability + '%', backgroundColor: getProbabilityColor(customer.probability) }"
-                ></div>
-                <span class="probability-text">{{ customer.probability }}%</span>
-              </div>
             </td>
             <td>{{ customer.budget || '-' }}</td>
             <td>{{ formatDate(customer.updated_at) }}</td>
@@ -221,19 +200,6 @@
           </div>
           
           <div class="form-group">
-            <label for="probability">成交概率 (%)</label>
-            <input 
-              type="number" 
-              id="probability" 
-              v-model.number="formData.probability" 
-              class="form-control"
-              min="0" 
-              max="100"
-              placeholder="0-100"
-            >
-          </div>
-          
-          <div class="form-group">
             <label for="requirement">需求描述</label>
             <textarea 
               id="requirement" 
@@ -309,7 +275,6 @@ const defaultFormData = () => ({
   source: '',
   status_id: '',
   budget: '',
-  probability: 50,
   requirement: ''
 })
 
@@ -317,7 +282,6 @@ const formData = ref(defaultFormData())
 
 const filters = ref({
   status_id: '',
-  probability_range: '',
   updated_after: '',
   updated_before: '',
   sort_by: 'updated_at',
@@ -332,12 +296,6 @@ const formatDate = (dateString) => {
   if (!dateString) return ''
   const date = new Date(dateString)
   return date.toLocaleDateString('zh-CN')
-}
-
-const getProbabilityColor = (probability) => {
-  if (probability >= 70) return '#2ecc71'
-  if (probability >= 40) return '#f39c12'
-  return '#e74c3c'
 }
 
 const loadStatuses = async () => {
@@ -361,15 +319,6 @@ const buildQueryParams = () => {
     params.status_id = filters.value.status_id
   }
   
-  if (filters.value.probability_range === 'high') {
-    params.min_probability = 70
-  } else if (filters.value.probability_range === 'medium') {
-    params.min_probability = 40
-    params.max_probability = 69
-  } else if (filters.value.probability_range === 'low') {
-    params.max_probability = 39
-  }
-  
   if (filters.value.updated_after) {
     params.updated_after = filters.value.updated_after
   }
@@ -389,10 +338,6 @@ const buildUrlParams = () => {
   
   if (activeTab.value === 'all' && filters.value.status_id) {
     params.status = filters.value.status_id
-  }
-  
-  if (filters.value.probability_range) {
-    params.prob = filters.value.probability_range
   }
   
   if (filters.value.updated_after) {
@@ -428,7 +373,6 @@ const loadFromUrl = () => {
     filters.value.status_id = ''
   }
   
-  filters.value.probability_range = query.prob || ''
   filters.value.updated_after = query.from || ''
   filters.value.updated_before = query.to || ''
   filters.value.sort_by = query.sort || 'updated_at'
@@ -476,7 +420,6 @@ const applyFilters = () => {
 const resetFilters = () => {
   filters.value = {
     status_id: '',
-    probability_range: '',
     updated_after: '',
     updated_before: '',
     sort_by: 'updated_at',
@@ -503,7 +446,6 @@ const openEditModal = (customer) => {
     source: customer.source || '',
     status_id: customer.status_id || '',
     budget: customer.budget || '',
-    probability: customer.probability || 50,
     requirement: customer.requirement || ''
   }
   showModal.value = true
@@ -704,24 +646,6 @@ onMounted(() => {
 
 .customer-name-link:hover {
   text-decoration: underline;
-}
-
-.probability-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.probability-fill {
-  height: 8px;
-  border-radius: 4px;
-  transition: width 0.3s ease;
-  width: 50px;
-}
-
-.probability-text {
-  font-size: 0.85rem;
-  font-weight: 500;
 }
 
 .action-buttons {

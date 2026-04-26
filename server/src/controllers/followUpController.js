@@ -92,7 +92,7 @@ const followUpController = {
 
   create: async (req, res) => {
     try {
-      const { customer_id, type, content, next_follow_up, probability_after, follow_result } = req.body;
+      const { customer_id, type, content, next_follow_up, follow_result } = req.body;
       
       if (!customer_id || !type || !content) {
         return res.status(400).json({ error: '客户ID、沟通类型和内容不能为空' });
@@ -122,7 +122,6 @@ const followUpController = {
         type,
         content,
         next_follow_up,
-        probability_after,
         follow_result
       });
       
@@ -134,19 +133,11 @@ const followUpController = {
         customerUpdateData.next_follow_up_time = next_follow_up;
       }
       
-      if (probability_after !== undefined && probability_after !== null) {
-        customerUpdateData.probability = probability_after;
-      }
-      
       if (follow_result && STATUS_MAPPING[follow_result]) {
         const targetStatusName = STATUS_MAPPING[follow_result];
         const targetStatusId = await Customer.getStatusIdByName(targetStatusName);
         if (targetStatusId) {
           customerUpdateData.status_id = targetStatusId;
-        }
-        
-        if (targetStatusName === '已成交') {
-          customerUpdateData.probability = 100;
         }
       }
       
@@ -171,7 +162,7 @@ const followUpController = {
   update: async (req, res) => {
     try {
       const { id } = req.params;
-      const { type, content, next_follow_up, probability_after, follow_result } = req.body;
+      const { type, content, next_follow_up, follow_result } = req.body;
       
       const existingFollowUp = await FollowUp.getById(id);
       if (!existingFollowUp) {
@@ -186,7 +177,6 @@ const followUpController = {
         type,
         content,
         next_follow_up,
-        probability_after,
         follow_result
       });
       
@@ -197,19 +187,11 @@ const followUpController = {
           customerUpdateData.next_follow_up_time = next_follow_up;
         }
         
-        if (probability_after !== undefined && probability_after !== null) {
-          customerUpdateData.probability = probability_after;
-        }
-        
         if (follow_result && STATUS_MAPPING[follow_result]) {
           const targetStatusName = STATUS_MAPPING[follow_result];
           const targetStatusId = await Customer.getStatusIdByName(targetStatusName);
           if (targetStatusId) {
             customerUpdateData.status_id = targetStatusId;
-          }
-          
-          if (targetStatusName === '已成交') {
-            customerUpdateData.probability = 100;
           }
         }
         

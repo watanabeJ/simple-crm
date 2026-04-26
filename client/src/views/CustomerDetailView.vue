@@ -59,20 +59,18 @@
             <span class="info-value">{{ customer.budget || '-' }}</span>
           </div>
           <div class="info-item">
-            <span class="info-label">成交概率</span>
-            <span class="info-value">
-              <div class="probability-display">
-                <div 
-                  class="probability-bar" 
-                  :style="{ width: customer.probability + '%', backgroundColor: getProbabilityColor(customer.probability) }"
-                ></div>
-                <span class="probability-text">{{ customer.probability }}%</span>
-              </div>
-            </span>
-          </div>
-          <div class="info-item">
             <span class="info-label">更新时间</span>
             <span class="info-value">{{ formatDate(customer.updated_at) }}</span>
+          </div>
+          <div class="info-item" v-if="customer.last_follow_up_time">
+            <span class="info-label">最近跟进时间</span>
+            <span class="info-value">{{ formatDate(customer.last_follow_up_time) }}</span>
+          </div>
+          <div class="info-item" v-if="customer.next_follow_up_time">
+            <span class="info-label">下次跟进时间</span>
+            <span class="info-value" style="color: #e67e22; font-weight: 500;">
+              ⏰ {{ formatDate(customer.next_follow_up_time) }}
+            </span>
           </div>
         </div>
         
@@ -113,9 +111,6 @@
             <div class="follow-up-footer">
               <div v-if="followUp.next_follow_up" class="next-follow-up">
                 ⏰ 下次跟进: {{ formatDate(followUp.next_follow_up) }}
-              </div>
-              <div v-if="followUp.probability_after !== null" class="probability-change">
-                成交概率: {{ followUp.probability_after }}%
               </div>
             </div>
           </div>
@@ -189,18 +184,6 @@
               id="edit-budget" 
               v-model="editForm.budget" 
               class="form-control"
-            >
-          </div>
-          
-          <div class="form-group">
-            <label for="edit-probability">成交概率 (%)</label>
-            <input 
-              type="number" 
-              id="edit-probability" 
-              v-model.number="editForm.probability" 
-              class="form-control"
-              min="0" 
-              max="100"
             >
           </div>
           
@@ -279,19 +262,6 @@
             >
           </div>
           
-          <div class="form-group">
-            <label for="follow-up-probability">沟通后成交概率 (%)</label>
-            <input 
-              type="number" 
-              id="follow-up-probability" 
-              v-model.number="followUpForm.probability_after" 
-              class="form-control"
-              min="0" 
-              max="100"
-              :placeholder="`当前: ${customer?.probability || 50}%`"
-            >
-          </div>
-          
           <div class="modal-footer">
             <button type="button" @click="closeFollowUpModal" class="btn btn-secondary">
               取消
@@ -329,7 +299,6 @@ const editForm = ref({
   source: '',
   status_id: '',
   budget: '',
-  probability: 50,
   requirement: ''
 })
 
@@ -337,8 +306,7 @@ const followUpForm = ref({
   type: '',
   follow_result: '',
   content: '',
-  next_follow_up: '',
-  probability_after: null
+  next_follow_up: ''
 })
 
 const formatDate = (dateString) => {
@@ -351,12 +319,6 @@ const formatDate = (dateString) => {
     hour: '2-digit',
     minute: '2-digit'
   })
-}
-
-const getProbabilityColor = (probability) => {
-  if (probability >= 70) return '#2ecc71'
-  if (probability >= 40) return '#f39c12'
-  return '#e74c3c'
 }
 
 const getFollowUpTypeIcon = (type) => {
@@ -440,7 +402,6 @@ const openEditModal = () => {
     source: customer.value.source || '',
     status_id: customer.value.status_id || '',
     budget: customer.value.budget || '',
-    probability: customer.value.probability || 50,
     requirement: customer.value.requirement || ''
   }
   showEditModal.value = true
@@ -479,8 +440,7 @@ const openAddFollowUpModal = () => {
     type: '',
     follow_result: '',
     content: '',
-    next_follow_up: '',
-    probability_after: customer.value?.probability || null
+    next_follow_up: ''
   }
   showFollowUpModal.value = true
 }
@@ -504,8 +464,7 @@ const handleFollowUpSubmit = async () => {
       type: followUpForm.value.type,
       follow_result: followUpForm.value.follow_result,
       content: followUpForm.value.content,
-      next_follow_up: followUpForm.value.next_follow_up || null,
-      probability_after: followUpForm.value.probability_after
+      next_follow_up: followUpForm.value.next_follow_up || null
     }
     
     const response = await followUpApi.create(data)
@@ -566,22 +525,6 @@ onMounted(() => {
   line-height: 1.6;
 }
 
-.probability-display {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.probability-bar {
-  height: 10px;
-  border-radius: 5px;
-  width: 80px;
-}
-
-.probability-text {
-  font-weight: 600;
-}
-
 .action-buttons {
   display: flex;
   gap: 0.5rem;
@@ -595,7 +538,7 @@ onMounted(() => {
 .follow-ups-list {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.75rem;
 }
 
 .follow-up-item {
@@ -666,11 +609,6 @@ onMounted(() => {
 
 .next-follow-up {
   color: #e67e22;
-  font-weight: 500;
-}
-
-.probability-change {
-  color: #27ae60;
   font-weight: 500;
 }
 

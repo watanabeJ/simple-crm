@@ -5,8 +5,6 @@ const customerController = {
     try {
       const { 
         status_id, 
-        min_probability, 
-        max_probability, 
         updated_after, 
         updated_before, 
         sort_by, 
@@ -18,14 +16,6 @@ const customerController = {
       
       if (status_id) {
         options.status_id = status_id;
-      }
-      
-      if (min_probability !== undefined && min_probability !== '') {
-        options.min_probability = min_probability;
-      }
-      
-      if (max_probability !== undefined && max_probability !== '') {
-        options.max_probability = max_probability;
       }
       
       if (updated_after) {
@@ -79,7 +69,7 @@ const customerController = {
 
   create: async (req, res) => {
     try {
-      const { name, phone, email, source, status_id, budget, requirement, probability } = req.body;
+      const { name, phone, email, source, status_id, budget, requirement } = req.body;
       
       if (!name) {
         return res.status(400).json({ error: '客户姓名不能为空' });
@@ -92,8 +82,7 @@ const customerController = {
         source,
         status_id,
         budget,
-        requirement,
-        probability
+        requirement
       });
       
       const customer = await Customer.getById(customerId);
@@ -107,18 +96,11 @@ const customerController = {
   update: async (req, res) => {
     try {
       const { id } = req.params;
-      let { name, phone, email, source, status_id, budget, requirement, probability } = req.body;
+      let { name, phone, email, source, status_id, budget, requirement } = req.body;
       
       const existingCustomer = await Customer.getById(id);
       if (!existingCustomer) {
         return res.status(404).json({ error: '客户不存在' });
-      }
-      
-      if (status_id !== undefined && status_id !== null) {
-        const statusName = await Customer.getStatusNameById(status_id);
-        if (statusName === '已成交') {
-          probability = 100;
-        }
       }
       
       const updated = await Customer.update(id, {
@@ -128,8 +110,7 @@ const customerController = {
         source,
         status_id,
         budget,
-        requirement,
-        probability
+        requirement
       });
       
       if (updated) {

@@ -32,16 +32,6 @@ const Customer = {
       conditions.push('(cs.name IS NULL OR cs.name NOT IN ("已成交", "已流失"))');
     }
     
-    if (options.min_probability !== undefined && options.min_probability !== '') {
-      conditions.push('c.probability >= ?');
-      params.push(parseInt(options.min_probability));
-    }
-    
-    if (options.max_probability !== undefined && options.max_probability !== '') {
-      conditions.push('c.probability <= ?');
-      params.push(parseInt(options.max_probability));
-    }
-    
     if (options.updated_after) {
       conditions.push('DATE(c.updated_at) >= DATE(?)');
       params.push(options.updated_after);
@@ -59,7 +49,7 @@ const Customer = {
     const sortField = options.sort_by || 'updated_at';
     const sortOrder = options.sort_order === 'asc' ? 'ASC' : 'DESC';
     
-    const validSortFields = ['updated_at', 'created_at', 'probability', 'name'];
+    const validSortFields = ['updated_at', 'created_at', 'name'];
     const finalSortField = validSortFields.includes(sortField) ? sortField : 'updated_at';
     
     query += ` ORDER BY c.${finalSortField} ${sortOrder}`;
@@ -79,10 +69,10 @@ const Customer = {
   },
 
   create: async (customerData) => {
-    const { name, phone, email, source, status_id, budget, requirement, probability } = customerData;
+    const { name, phone, email, source, status_id, budget, requirement } = customerData;
     const [result] = await db.execute(`
-      INSERT INTO customers (name, phone, email, source, status_id, budget, requirement, probability)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO customers (name, phone, email, source, status_id, budget, requirement)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `, [
       name ?? null,
       phone ?? null,
@@ -90,20 +80,19 @@ const Customer = {
       source ?? null,
       status_id ?? null,
       budget ?? null,
-      requirement ?? null,
-      probability ?? 50
+      requirement ?? null
     ]);
     return result.insertId;
   },
 
   update: async (id, customerData) => {
-    const { name, phone, email, source, status_id, budget, requirement, probability, last_follow_up_time, next_follow_up_time } = customerData;
+    const { name, phone, email, source, status_id, budget, requirement, last_follow_up_time, next_follow_up_time } = customerData;
     
     if (useNewFields && (last_follow_up_time !== undefined || next_follow_up_time !== undefined)) {
       try {
         const [result] = await db.execute(`
           UPDATE customers 
-          SET name = ?, phone = ?, email = ?, source = ?, status_id = ?, budget = ?, requirement = ?, probability = ?,
+          SET name = ?, phone = ?, email = ?, source = ?, status_id = ?, budget = ?, requirement = ?,
               last_follow_up_time = ?, next_follow_up_time = ?
           WHERE id = ?
         `, [
@@ -114,7 +103,6 @@ const Customer = {
           status_id ?? null,
           budget ?? null,
           requirement ?? null,
-          probability ?? 50,
           last_follow_up_time ?? null,
           next_follow_up_time ?? null,
           id
@@ -132,7 +120,7 @@ const Customer = {
     
     const [result] = await db.execute(`
       UPDATE customers 
-      SET name = ?, phone = ?, email = ?, source = ?, status_id = ?, budget = ?, requirement = ?, probability = ?
+      SET name = ?, phone = ?, email = ?, source = ?, status_id = ?, budget = ?, requirement = ?
       WHERE id = ?
     `, [
       name ?? null,
@@ -142,22 +130,16 @@ const Customer = {
       status_id ?? null,
       budget ?? null,
       requirement ?? null,
-      probability ?? 50,
       id
     ]);
     return result.affectedRows > 0;
   },
 
   updateFollowUpInfo: async (id, updateData) => {
-    const { last_follow_up_time, next_follow_up_time, status_id, probability } = updateData;
+    const { last_follow_up_time, next_follow_up_time, status_id } = updateData;
     
     const fields = [];
     const values = [];
-    
-    if (probability !== undefined) {
-      fields.push('probability = ?');
-      values.push(probability);
-    }
     
     if (status_id !== undefined) {
       fields.push('status_id = ?');

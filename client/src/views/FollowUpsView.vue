@@ -103,72 +103,70 @@
         <span class="stats-text">共 {{ followUps.length }} 条记录</span>
       </div>
       
-      <div class="follow-ups-list">
-        <div 
-          v-for="followUp in followUps" 
-          :key="followUp.id" 
-          class="follow-up-card"
-        >
-          <div class="follow-up-card-header">
-            <div class="follow-up-customer">
-              <div class="follow-up-type-icon" :class="getTypeClass(followUp.type)">
+      <table class="table compact-table">
+        <thead>
+          <tr>
+            <th style="width: 80px;">类型</th>
+            <th>客户姓名</th>
+            <th style="width: 120px;">联系电话</th>
+            <th style="width: 160px;">跟进时间</th>
+            <th>跟进内容</th>
+            <th style="width: 160px;">下次跟进</th>
+            <th style="width: 80px;">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="followUp in followUps" :key="followUp.id" class="follow-up-row">
+            <td>
+              <span class="type-badge" :class="getTypeClass(followUp.type)" :title="followUp.type">
                 {{ getFollowUpTypeIcon(followUp.type) }}
-              </div>
-              <div class="customer-info">
-                <span class="customer-name">
-                  <router-link :to="`/customers/${followUp.customer_id}`" class="customer-link">
-                    {{ followUp.customer_name || '未知客户' }}
-                  </router-link>
-                </span>
-                <span v-if="followUp.customer_phone" class="customer-phone">
-                  📞 {{ followUp.customer_phone }}
-                </span>
-                <span v-if="followUp.status_name" class="customer-status" :style="{ backgroundColor: followUp.status_color + '20', color: followUp.status_color }">
-                  {{ followUp.status_name }}
-                </span>
-              </div>
-            </div>
-            <div class="follow-up-actions">
-              <router-link 
-                :to="`/customers/${followUp.customer_id}`" 
-                class="btn btn-secondary btn-sm"
-              >
-                查看客户
+              </span>
+            </td>
+            <td>
+              <router-link :to="`/customers/${followUp.customer_id}`" class="customer-link">
+                {{ followUp.customer_name || '未知客户' }}
               </router-link>
-              <button 
-                @click="confirmDelete(followUp)" 
-                class="btn btn-danger btn-sm"
-              >
-                删除
-              </button>
-            </div>
-          </div>
-          
-          <div class="follow-up-card-body">
-            <div class="follow-up-meta">
-              <span class="follow-up-type-badge" :class="getTypeClass(followUp.type)">
-                {{ followUp.type }}
+              <span v-if="followUp.status_name" class="status-badge" :style="{ backgroundColor: followUp.status_color + '20', color: followUp.status_color }">
+                {{ followUp.status_name }}
               </span>
-              <span class="follow-up-time">
-                跟进时间: {{ formatDateTime(followUp.created_at) }}
+              <span v-if="followUp.follow_result" class="result-badge" :class="getResultClass(followUp.follow_result)">
+                {{ getResultLabel(followUp.follow_result) }}
               </span>
-              <span v-if="followUp.next_follow_up" class="next-follow-up-time">
-                下次跟进: {{ formatDateTime(followUp.next_follow_up) }}
+            </td>
+            <td>{{ followUp.customer_phone || '-' }}</td>
+            <td class="time-cell">{{ formatDateTime(followUp.created_at) }}</td>
+            <td>
+              <div class="content-cell">
+                <span class="content-text">{{ followUp.content }}</span>
+              </div>
+            </td>
+            <td>
+              <span v-if="followUp.next_follow_up" class="next-follow-up-cell">
+                ⏰ {{ formatDateTime(followUp.next_follow_up) }}
               </span>
-              <span v-if="followUp.probability_after !== null && followUp.probability_after !== undefined" class="probability-badge">
-                成交概率: {{ followUp.probability_after }}%
-              </span>
-              <span v-if="followUp.follow_result" class="result-badge">
-                跟进结果: {{ followUp.follow_result }}
-              </span>
-            </div>
-            <div class="follow-up-content">
-              <label>跟进内容:</label>
-              <p>{{ followUp.content }}</p>
-            </div>
-          </div>
-        </div>
-      </div>
+              <span v-else class="text-muted">-</span>
+            </td>
+            <td>
+              <div class="action-buttons">
+                <router-link 
+                  :to="`/customers/${followUp.customer_id}`" 
+                  class="btn btn-secondary btn-xs"
+                  title="查看客户"
+                >
+                  查看
+                </router-link>
+                <button 
+                  @click="confirmDelete(followUp)" 
+                  class="btn btn-danger btn-xs"
+                  title="删除记录"
+                >
+                  删除
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
     
     <div v-if="showDeleteConfirm" class="modal-overlay" @click.self="closeDeleteConfirm">
@@ -240,6 +238,28 @@ const getTypeClass = (type) => {
   return classes[type] || 'default'
 }
 
+const getResultLabel = (result) => {
+  const labels = {
+    '继续跟进': '跟进中',
+    '已预约看房': '已预约',
+    '需要再考虑': '需考虑',
+    '已成交': '已成交',
+    '无意向': '已流失'
+  }
+  return labels[result] || result
+}
+
+const getResultClass = (result) => {
+  const classes = {
+    '继续跟进': 'result-follow-up',
+    '已预约看房': 'result-appointment',
+    '需要再考虑': 'result-consider',
+    '已成交': 'result-closed',
+    '无意向': 'result-lost'
+  }
+  return classes[result] || ''
+}
+
 const formatDate = (dateString) => {
   if (!dateString) return ''
   const date = new Date(dateString)
@@ -250,7 +270,6 @@ const formatDateTime = (dateString) => {
   if (!dateString) return ''
   const date = new Date(dateString)
   return date.toLocaleString('zh-CN', {
-    year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
@@ -411,8 +430,8 @@ onMounted(() => {
 }
 
 .follow-ups-stats {
-  margin-bottom: 1rem;
-  padding: 0.5rem 0;
+  margin-bottom: 0.75rem;
+  padding: 0.25rem 0;
 }
 
 .stats-text {
@@ -420,193 +439,135 @@ onMounted(() => {
   color: #6c757d;
 }
 
-.follow-ups-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
+.compact-table {
+  font-size: 0.85rem;
 }
 
-.follow-up-card {
-  background-color: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  overflow: hidden;
+.compact-table th,
+.compact-table td {
+  padding: 0.5rem 0.75rem;
+  vertical-align: middle;
 }
 
-.follow-up-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: 1rem 1.2rem;
-  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-  border-bottom: 1px solid #e9ecef;
-  flex-wrap: wrap;
-  gap: 1rem;
+.follow-up-row:hover {
+  background-color: #f8f9fa;
 }
 
-.follow-up-customer {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.follow-up-type-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: flex;
+.type-badge {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
-  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  font-size: 1rem;
 }
 
-.follow-up-type-icon.phone {
+.type-badge.phone {
   background: #3498db20;
 }
 
-.follow-up-type-icon.wechat {
+.type-badge.wechat {
   background: #2ecc7120;
 }
 
-.follow-up-type-icon.meeting {
+.type-badge.meeting {
   background: #9b59b620;
 }
 
-.follow-up-type-icon.sms {
+.type-badge.sms {
   background: #e67e2220;
 }
 
-.follow-up-type-icon.default {
+.type-badge.default {
   background: #6c757d20;
 }
 
-.customer-info {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.customer-name {
-  font-weight: 600;
-  font-size: 1.1rem;
-}
-
 .customer-link {
-  color: #2c3e50;
+  color: #667eea;
   text-decoration: none;
+  font-weight: 500;
+  margin-right: 0.5rem;
 }
 
 .customer-link:hover {
-  color: #667eea;
   text-decoration: underline;
 }
 
-.customer-phone {
-  font-size: 0.85rem;
-  color: #6c757d;
-}
-
-.customer-status {
-  font-size: 0.75rem;
-  padding: 0.15rem 0.5rem;
+.status-badge {
+  font-size: 0.7rem;
+  padding: 0.15rem 0.4rem;
   border-radius: 4px;
   font-weight: 500;
-  width: fit-content;
+  margin-right: 0.35rem;
 }
 
-.follow-up-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.follow-up-card-body {
-  padding: 1rem 1.2rem;
-}
-
-.follow-up-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-  align-items: center;
-}
-
-.follow-up-type-badge {
-  font-size: 0.8rem;
-  padding: 0.25rem 0.6rem;
+.result-badge {
+  font-size: 0.7rem;
+  padding: 0.15rem 0.4rem;
   border-radius: 4px;
   font-weight: 500;
   color: white;
 }
 
-.follow-up-type-badge.phone {
-  background: #3498db;
+.result-badge.result-follow-up {
+  background-color: #f39c12;
 }
 
-.follow-up-type-badge.wechat {
-  background: #2ecc71;
+.result-badge.result-appointment {
+  background-color: #e67e22;
 }
 
-.follow-up-type-badge.meeting {
-  background: #9b59b6;
+.result-badge.result-consider {
+  background-color: #3498db;
 }
 
-.follow-up-type-badge.sms {
-  background: #e67e22;
+.result-badge.result-closed {
+  background-color: #2ecc71;
 }
 
-.follow-up-type-badge.default {
-  background: #6c757d;
+.result-badge.result-lost {
+  background-color: #e74c3c;
 }
 
-.follow-up-time {
-  font-size: 0.85rem;
+.time-cell {
+  white-space: nowrap;
   color: #6c757d;
-}
-
-.next-follow-up-time {
-  font-size: 0.85rem;
-  color: #e67e22;
-  font-weight: 500;
-}
-
-.probability-badge {
   font-size: 0.8rem;
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-  background: #f39c1220;
-  color: #e67e22;
-  font-weight: 500;
 }
 
-.result-badge {
-  font-size: 0.8rem;
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-  background: #667eea20;
-  color: #667eea;
-  font-weight: 500;
+.content-cell {
+  max-width: 350px;
 }
 
-.follow-up-content {
-  padding: 0.75rem;
-  background: #f8f9fa;
-  border-radius: 6px;
-}
-
-.follow-up-content label {
-  font-size: 0.8rem;
-  color: #6c757d;
-  display: block;
-  margin-bottom: 0.25rem;
-}
-
-.follow-up-content p {
-  margin: 0;
+.content-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   color: #495057;
-  line-height: 1.6;
-  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.next-follow-up-cell {
+  white-space: nowrap;
+  color: #e67e22;
+  font-weight: 500;
+  font-size: 0.8rem;
+}
+
+.text-muted {
+  color: #adb5bd;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.btn-xs {
+  padding: 0.2rem 0.4rem;
+  font-size: 0.75rem;
 }
 
 .loading,
@@ -616,12 +577,7 @@ onMounted(() => {
   color: #95a5a6;
 }
 
-.btn-sm {
-  padding: 0.35rem 0.7rem;
-  font-size: 0.8rem;
-}
-
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .filter-row {
     flex-direction: column;
     align-items: stretch;
@@ -636,22 +592,24 @@ onMounted(() => {
     width: 100% !important;
   }
   
-  .follow-up-card-header {
+  .compact-table {
+    display: block;
+    overflow-x: auto;
+  }
+  
+  .content-cell {
+    max-width: 200px;
+  }
+}
+
+@media (max-width: 768px) {
+  .filter-section {
     flex-direction: column;
+    align-items: stretch;
   }
   
-  .follow-up-actions {
-    width: 100%;
-  }
-  
-  .follow-up-actions .btn {
-    flex: 1;
-    text-align: center;
-  }
-  
-  .follow-up-meta {
-    flex-direction: column;
-    align-items: flex-start;
+  .filter-section .form-control {
+    width: 100% !important;
   }
 }
 </style>

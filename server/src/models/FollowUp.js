@@ -76,19 +76,18 @@ const FollowUp = {
   },
 
   create: async (followUpData) => {
-    const { customer_id, type, content, next_follow_up, probability_after, follow_result } = followUpData;
+    const { customer_id, type, content, next_follow_up, follow_result } = followUpData;
     
     if (useNewFields && follow_result) {
       try {
         const [result] = await db.execute(`
-          INSERT INTO follow_ups (customer_id, type, content, next_follow_up, probability_after, follow_result)
-          VALUES (?, ?, ?, ?, ?, ?)
+          INSERT INTO follow_ups (customer_id, type, content, next_follow_up, follow_result)
+          VALUES (?, ?, ?, ?, ?)
         `, [
           customer_id || null,
           type || null,
           content || null,
           next_follow_up || null,
-          probability_after ?? null,
           follow_result ?? null
         ]);
         return result.insertId;
@@ -103,32 +102,30 @@ const FollowUp = {
     }
     
     const [result] = await db.execute(`
-      INSERT INTO follow_ups (customer_id, type, content, next_follow_up, probability_after)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO follow_ups (customer_id, type, content, next_follow_up)
+      VALUES (?, ?, ?, ?)
     `, [
       customer_id || null,
       type || null,
       content || null,
-      next_follow_up || null,
-      probability_after ?? null
+      next_follow_up || null
     ]);
     return result.insertId;
   },
 
   update: async (id, followUpData) => {
-    const { type, content, next_follow_up, probability_after, follow_result } = followUpData;
+    const { type, content, next_follow_up, follow_result } = followUpData;
     
     if (useNewFields && follow_result !== undefined) {
       try {
         const [result] = await db.execute(`
           UPDATE follow_ups 
-          SET type = ?, content = ?, next_follow_up = ?, probability_after = ?, follow_result = ?
+          SET type = ?, content = ?, next_follow_up = ?, follow_result = ?
           WHERE id = ?
         `, [
           type || null,
           content || null,
           next_follow_up || null,
-          probability_after ?? null,
           follow_result ?? null,
           id
         ]);
@@ -145,13 +142,12 @@ const FollowUp = {
     
     const [result] = await db.execute(`
       UPDATE follow_ups 
-      SET type = ?, content = ?, next_follow_up = ?, probability_after = ?
+      SET type = ?, content = ?, next_follow_up = ?
       WHERE id = ?
     `, [
       type || null,
       content || null,
       next_follow_up || null,
-      probability_after ?? null,
       id
     ]);
     return result.affectedRows > 0;
