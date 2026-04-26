@@ -209,41 +209,34 @@ const Customer = {
   },
 
   getTodayFollowUps: async () => {
-    if (useNewFields) {
-      try {
-        const [rows] = await db.execute(`
-          SELECT DISTINCT c.*, cs.name as status_name, cs.color as status_color
-          FROM customers c
-          LEFT JOIN customer_statuses cs ON c.status_id = cs.id
-          WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
-          AND (
-            c.next_follow_up_time IS NOT NULL 
-            AND DATE(c.next_follow_up_time) = CURDATE()
-          )
-          ORDER BY c.next_follow_up_time ASC, c.created_at ASC
-        `);
-        return rows;
-      } catch (error) {
-        if (error.code === 'ER_BAD_FIELD_ERROR' || error.errno === 1054) {
-          console.warn('字段 next_follow_up_time 不存在，切换到兼容模式');
-          useNewFields = false;
-        } else {
-          throw error;
-        }
-      }
-    }
-    
     const [rows] = await db.execute(`
-      SELECT DISTINCT c.*, cs.name as status_name, cs.color as status_color
+      SELECT 
+        c.*, 
+        cs.name as status_name, 
+        cs.color as status_color,
+        (
+          SELECT MAX(f.created_at) 
+          FROM follow_ups f 
+          WHERE f.customer_id = c.id
+        ) as last_follow_up_time,
+        (
+          SELECT MIN(f.next_follow_up) 
+          FROM follow_ups f 
+          WHERE f.customer_id = c.id 
+          AND f.next_follow_up IS NOT NULL 
+          AND DATE(f.next_follow_up) = CURDATE()
+        ) as today_follow_up_time
       FROM customers c
       LEFT JOIN customer_statuses cs ON c.status_id = cs.id
       WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
-      AND NOT EXISTS (
-        SELECT 1 FROM follow_ups f 
+      AND EXISTS (
+        SELECT 1 
+        FROM follow_ups f 
         WHERE f.customer_id = c.id 
-        AND DATE(f.created_at) = CURDATE()
+        AND f.next_follow_up IS NOT NULL 
+        AND DATE(f.next_follow_up) = CURDATE()
       )
-      ORDER BY c.created_at ASC
+      ORDER BY today_follow_up_time ASC, c.created_at ASC
     `);
     return rows;
   },
@@ -274,54 +267,21 @@ const Customer = {
       WHERE cs.name = '已成交'
     `);
     
-    let todayFollowUpsCount = 0;
+    const [todayFollowUpRows] = await db.execute(`
+      SELECT COUNT(DISTINCT c.id) as count
+      FROM customers c
+      LEFT JOIN customer_statuses cs ON c.status_id = cs.id
+      WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
+      AND EXISTS (
+        SELECT 1 
+        FROM follow_ups f 
+        WHERE f.customer_id = c.id 
+        AND f.next_follow_up IS NOT NULL 
+        AND DATE(f.next_follow_up) = CURDATE()
+      )
+    `);
     
-    if (useNewFields) {
-      try {
-        const [todayFollowUpRows] = await db.execute(`
-          SELECT COUNT(DISTINCT c.id) as count
-          FROM customers c
-          LEFT JOIN customer_statuses cs ON c.status_id = cs.id
-          WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
-          AND c.next_follow_up_time IS NOT NULL 
-          AND DATE(c.next_follow_up_time) = CURDATE()
-        `);
-        todayFollowUpsCount = todayFollowUpRows[0].count || 0;
-      } catch (error) {
-        if (error.code === 'ER_BAD_FIELD_ERROR' || error.errno === 1054) {
-          console.warn('字段 next_follow_up_time 不存在，切换到兼容模式');
-          useNewFields = false;
-          
-          const [fallbackRows] = await db.execute(`
-            SELECT COUNT(DISTINCT c.id) as count
-            FROM customers c
-            LEFT JOIN customer_statuses cs ON c.status_id = cs.id
-            WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
-            AND NOT EXISTS (
-              SELECT 1 FROM follow_ups f 
-              WHERE f.customer_id = c.id 
-              AND DATE(f.created_at) = CURDATE()
-            )
-          `);
-          todayFollowUpsCount = fallbackRows[0].count || 0;
-        } else {
-          throw error;
-        }
-      }
-    } else {
-      const [fallbackRows] = await db.execute(`
-        SELECT COUNT(DISTINCT c.id) as count
-        FROM customers c
-        LEFT JOIN customer_statuses cs ON c.status_id = cs.id
-        WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
-        AND NOT EXISTS (
-          SELECT 1 FROM follow_ups f 
-          WHERE f.customer_id = c.id 
-          AND DATE(f.created_at) = CURDATE()
-        )
-      `);
-      todayFollowUpsCount = fallbackRows[0].count || 0;
-    }
+    const todayFollowUpsCount = todayFollowUpRows[0].count || 0;
     
     return {
       totalCustomers: totalRows[0].count || 0,
