@@ -214,29 +214,23 @@ const Customer = {
         c.*, 
         cs.name as status_name, 
         cs.color as status_color,
-        (
-          SELECT MAX(f.created_at) 
-          FROM follow_ups f 
-          WHERE f.customer_id = c.id
-        ) as last_follow_up_time,
-        (
-          SELECT MIN(f.next_follow_up) 
-          FROM follow_ups f 
-          WHERE f.customer_id = c.id 
-          AND f.next_follow_up IS NOT NULL 
-          AND DATE(f.next_follow_up) = CURDATE()
-        ) as today_follow_up_time
+        f_latest.created_at as last_follow_up_time,
+        f_latest.next_follow_up as today_follow_up_time
       FROM customers c
       LEFT JOIN customer_statuses cs ON c.status_id = cs.id
+      INNER JOIN (
+        SELECT f1.*
+        FROM follow_ups f1
+        INNER JOIN (
+          SELECT customer_id, MAX(created_at) as max_created
+          FROM follow_ups
+          GROUP BY customer_id
+        ) f2 ON f1.customer_id = f2.customer_id AND f1.created_at = f2.max_created
+      ) f_latest ON c.id = f_latest.customer_id
       WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
-      AND EXISTS (
-        SELECT 1 
-        FROM follow_ups f 
-        WHERE f.customer_id = c.id 
-        AND f.next_follow_up IS NOT NULL 
-        AND DATE(f.next_follow_up) = CURDATE()
-      )
-      ORDER BY today_follow_up_time ASC, c.created_at ASC
+      AND f_latest.next_follow_up IS NOT NULL 
+      AND DATE(f_latest.next_follow_up) = CURDATE()
+      ORDER BY f_latest.next_follow_up ASC, c.created_at ASC
     `);
     return rows;
   },
@@ -271,14 +265,18 @@ const Customer = {
       SELECT COUNT(DISTINCT c.id) as count
       FROM customers c
       LEFT JOIN customer_statuses cs ON c.status_id = cs.id
+      INNER JOIN (
+        SELECT f1.*
+        FROM follow_ups f1
+        INNER JOIN (
+          SELECT customer_id, MAX(created_at) as max_created
+          FROM follow_ups
+          GROUP BY customer_id
+        ) f2 ON f1.customer_id = f2.customer_id AND f1.created_at = f2.max_created
+      ) f_latest ON c.id = f_latest.customer_id
       WHERE (cs.name IS NULL OR cs.name NOT IN ('已成交', '已流失'))
-      AND EXISTS (
-        SELECT 1 
-        FROM follow_ups f 
-        WHERE f.customer_id = c.id 
-        AND f.next_follow_up IS NOT NULL 
-        AND DATE(f.next_follow_up) = CURDATE()
-      )
+      AND f_latest.next_follow_up IS NOT NULL 
+      AND DATE(f_latest.next_follow_up) = CURDATE()
     `);
     
     const todayFollowUpsCount = todayFollowUpRows[0].count || 0;
